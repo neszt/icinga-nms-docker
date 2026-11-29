@@ -155,4 +155,19 @@ else
 	sed -i "s|__GIT_AUTOPULL_SCHEDULE__|${GIT_AUTOPULL_SCHEDULE}|" ${CRON_FILE}
 fi
 
-exec runsvdir /etc/service
+runsvdir /etc/service &
+RUNSVDIR_PID=$!
+
+shutdown() {
+    trap - TERM INT
+    kill -HUP "$RUNSVDIR_PID" 2>/dev/null || true
+    wait "$RUNSVDIR_PID" 2>/dev/null || true
+    for service in /etc/service/*; do
+        test -d "$service" || continue
+        sv -w 30 exit "$service" || true
+    done
+    exit 0
+}
+
+trap shutdown TERM INT
+wait "$RUNSVDIR_PID"
