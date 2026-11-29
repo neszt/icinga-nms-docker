@@ -16,7 +16,7 @@ chown nagios:adm /var/log/icinga
 touch /var/log/icinga/icinga.log
 chmod 644 /var/log/icinga/icinga.log
 mkdir -p /var/lib/icinga/rw # && mkfifo -m 777 /var/lib/icinga/rw/icinga.cmd
-chown nagios:www-data /var/cache/icinga && chmod 2750 /var/cache/icinga
+chown -R nagios:www-data /var/cache/icinga && chmod 2750 /var/cache/icinga
 mkdir -p /var/lib/icinga/spool/checkresults && chown -R nagios: /var/lib/icinga
 mkdir -p /var/log/icinga/archives && chown nagios:adm /var/log/icinga/archives
 
