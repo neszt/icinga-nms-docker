@@ -25,6 +25,7 @@ my @dashboard_sources = (
 		uid_prefix => 'node-exporter',
 		title => 'Node Exporter Full',
 		type => 'node-exporter-full',
+		folder => 'NMS - Node Exporter Full',
 		default_home => 1,
 	},
 	{
@@ -33,6 +34,7 @@ my @dashboard_sources = (
 		uid_prefix => 'linux',
 		title => 'NMSv1',
 		type => 'nmsv1',
+		folder => 'NMSv1',
 		fallback_home => 1,
 	},
 );
@@ -306,35 +308,50 @@ sub assign_prometheus_jobs {
 		die "invalid Prometheus target metadata\n" unless ref($target) eq 'HASH';
 	}
 
-	my $needs_jobs = grep {
-		!defined($_->{job}) || $_->{job} eq ''
-	} @{$targets};
-	return unless $needs_jobs;
-
 	my %jobs;
+	foreach my $target (@{$targets}) {
+		my $key = ($target->{scheme} || 'http') . '|' . ($target->{path} || '/metrics');
+		$jobs{$key} = $target->{job}
+			if defined($target->{job}) && $target->{job} ne '';
+	}
+
 	my $job_number = 0;
 	foreach my $target (@{$targets}) {
 		my $key = ($target->{scheme} || 'http') . '|' . ($target->{path} || '/metrics');
 		if (!exists $jobs{$key}) {
 			$job_number++;
-			$jobs{$key} = $job_number == 1 ? 'node-exporter' : 'node-exporter-' . $job_number;
+			my $job = $job_number == 1 ? 'node-exporter' : 'node-exporter-' . $job_number;
+			while (grep { $_ eq $job } values %jobs) {
+				$job_number++;
+				$job = 'node-exporter-' . $job_number;
+			}
+			$jobs{$key} = $job;
 		}
-		$target->{job} = $jobs{$key};
+		$target->{job} = $jobs{$key} unless defined($target->{job}) && $target->{job} ne '';
 	}
 }
 
 sub load_targets {
 	my ($hosts, $hosttemplates) = @_;
+	my @targets = get_hosts_prometheusinfo($hosts, $hosttemplates);
 
 	if (-f $target_metadata_file) {
-		my $targets = load_json($target_metadata_file);
+		my $metadata = load_json($target_metadata_file);
 		die "invalid Prometheus target metadata in $target_metadata_file\n"
-			unless ref($targets) eq 'ARRAY';
-		assign_prometheus_jobs($targets);
-		return @{$targets};
+			unless ref($metadata) eq 'ARRAY';
+
+		my %jobs_by_target;
+		foreach my $target (@{$metadata}) {
+			die "invalid Prometheus target metadata\n" unless ref($target) eq 'HASH';
+			$jobs_by_target{$target->{target}} = $target->{job}
+				if defined($target->{target}) && defined($target->{job});
+		}
+		foreach my $target (@targets) {
+			$target->{job} = $jobs_by_target{$target->{target}}
+				if exists $jobs_by_target{$target->{target}};
+		}
 	}
 
-	my @targets = get_hosts_prometheusinfo($hosts, $hosttemplates);
 	assign_prometheus_jobs(\@targets);
 	return @targets;
 }
@@ -346,6 +363,17 @@ sub write_json {
 	my $encoder = JSON::XS->new->canonical(1)->pretty(1);
 	print {$file} $encoder->encode($value);
 	close($file) || die "can't close $filename: $!";
+}
+
+sub clear_dashboard_files {
+	my ($directory) = @_;
+
+	opendir(my $dir, $directory) || die "can't open $directory: $!";
+	while (my $entry = readdir($dir)) {
+		next unless $entry =~ /\.json\z/;
+		unlink($directory . '/' . $entry) || die "can't remove $directory/$entry: $!";
+	}
+	closedir($dir) || die "can't close $directory: $!";
 }
 
 sub write_datasources {
@@ -392,6 +420,11 @@ sub write_dashboards {
 	make_path($dashboard_dir);
 	make_path($home_dashboard_dir);
 	unlink glob("$dashboard_dir/*.json");
+	foreach my $source_config (@dashboard_sources) {
+		my $source_dir = $dashboard_dir . '/' . $source_config->{folder};
+		make_path($source_dir);
+		clear_dashboard_files($source_dir);
+	}
 	unlink $home_dashboard_file;
 	my @sources;
 	foreach my $source_config (@dashboard_sources) {
@@ -426,8 +459,9 @@ sub write_dashboards {
 				$target->{datasource_name},
 				$target->{datasource_uid},
 			);
+			my $source_dir = $dashboard_dir . '/' . $source_config->{folder};
 			write_json(
-				$dashboard_dir . '/' . $source_config->{filename_prefix} . '-' . $hash . '.json',
+				$source_dir . '/' . $source_config->{filename_prefix} . '-' . $hash . '.json',
 				$dashboard,
 			);
 			if (!$home_written && ($source_config->{default_home} || $source_config->{fallback_home})) {
