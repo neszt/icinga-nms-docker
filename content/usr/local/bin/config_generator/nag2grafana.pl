@@ -8,6 +8,8 @@ use JSON::XS;
 use XML::Simple;
 
 my $default_port = $ENV{PROMETHEUS_EXPORTER_PORT} || 9100;
+# Grafana dashboard UIDs are limited to 40 characters.
+my $grafana_dashboard_uid_max_length = 40;
 my $source_file = $ENV{GRAFANA_DASHBOARD_SOURCE} || '/usr/local/share/grafana/dashboards/linux-servers.json';
 my $node_exporter_source_file = $ENV{GRAFANA_NODE_EXPORTER_DASHBOARD_SOURCE} || '/usr/local/share/grafana/dashboards/node-exporter-full.json';
 my $target_metadata_file = '/etc/prometheus/nms-targets.json';
@@ -20,7 +22,7 @@ my @dashboard_sources = (
 	{
 		file => $node_exporter_source_file,
 		filename_prefix => 'node-exporter-full',
-		uid_prefix => 'node-exporter-full',
+		uid_prefix => 'node-exporter',
 		title => 'Node Exporter Full',
 		type => 'node-exporter-full',
 		default_home => 1,
@@ -406,8 +408,11 @@ sub write_dashboards {
 			my ($source_config, $source) = @{$source_entry};
 			my $dashboard = decode_json(encode_json($source));
 			my $hash = substr(sha1_hex($target->{host}), 0, 24);
+			my $uid = $source_config->{uid_prefix} . '-' . $hash;
+			die "Grafana dashboard UID exceeds $grafana_dashboard_uid_max_length characters: $uid\n"
+				if length($uid) > $grafana_dashboard_uid_max_length;
 			$dashboard->{id} = undef;
-			$dashboard->{uid} = $source_config->{uid_prefix} . '-' . $hash;
+			$dashboard->{uid} = $uid;
 			$dashboard->{title} = $source_config->{title} . ' - ' . $target->{host};
 			delete $dashboard->{__inputs};
 			if ($source_config->{type} eq 'node-exporter-full') {
