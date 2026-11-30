@@ -5,6 +5,7 @@ use warnings;
 use Digest::SHA qw(sha1_hex);
 use File::Path qw(make_path);
 use JSON::XS;
+use Scalar::Util qw(looks_like_number);
 use XML::Simple;
 
 my $default_port = $ENV{PROMETHEUS_EXPORTER_PORT} || 9100;
@@ -155,6 +156,7 @@ sub replace_dashboard_values {
 	if (ref($node) eq 'HASH') {
 		foreach my $key (keys %{$node}) {
 			if (!ref($node->{$key}) && defined($node->{$key}) &&
+				!looks_like_number($node->{$key}) &&
 				$node->{$key} =~ /^\$\{(?:DS_PROMETHEUS|ds_prometheus)\}$/) {
 				$node->{$key} = $key eq 'uid' ? $datasource_uid : $datasource_name;
 			} else {
