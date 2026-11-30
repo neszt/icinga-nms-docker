@@ -9,10 +9,31 @@ use XML::Simple;
 
 my $default_port = $ENV{PROMETHEUS_EXPORTER_PORT} || 9100;
 my $source_file = $ENV{GRAFANA_DASHBOARD_SOURCE} || '/usr/local/share/grafana/dashboards/linux-servers.json';
+my $node_exporter_source_file = $ENV{GRAFANA_NODE_EXPORTER_DASHBOARD_SOURCE} || '/usr/local/share/grafana/dashboards/node-exporter-full.json';
+my $target_metadata_file = '/etc/prometheus/nms-targets.json';
 my $datasource_dir = '/etc/grafana/provisioning/datasources';
 my $dashboard_dir = '/etc/grafana/provisioning/dashboards/generated';
 my $home_dashboard_dir = '/etc/grafana/dashboards';
 my $home_dashboard_file = "$home_dashboard_dir/home.json";
+
+my @dashboard_sources = (
+	{
+		file => $node_exporter_source_file,
+		filename_prefix => 'node-exporter-full',
+		uid_prefix => 'node-exporter-full',
+		title => 'Node Exporter Full',
+		type => 'node-exporter-full',
+		default_home => 1,
+	},
+	{
+		file => $source_file,
+		filename_prefix => 'linux-servers',
+		uid_prefix => 'linux',
+		title => 'NMSv1',
+		type => 'nmsv1',
+		fallback_home => 1,
+	},
+);
 
 sub as_list {
 	my ($value) = @_;
@@ -125,18 +146,19 @@ sub yaml_quote {
 }
 
 sub replace_dashboard_values {
-	my ($node, $datasource_name) = @_;
+	my ($node, $datasource_name, $datasource_uid) = @_;
 
 	if (ref($node) eq 'HASH') {
 		foreach my $key (keys %{$node}) {
-			if ($key eq 'datasource' && !ref($node->{$key}) && defined($node->{$key}) && $node->{$key} eq '${DS_PROMETHEUS}') {
-				$node->{$key} = $datasource_name;
+			if (!ref($node->{$key}) && defined($node->{$key}) &&
+				$node->{$key} =~ /^\$\{(?:DS_PROMETHEUS|ds_prometheus)\}$/) {
+				$node->{$key} = $key eq 'uid' ? $datasource_uid : $datasource_name;
 			} else {
-				replace_dashboard_values($node->{$key}, $datasource_name);
+				replace_dashboard_values($node->{$key}, $datasource_name, $datasource_uid);
 			}
 		}
 	} elsif (ref($node) eq 'ARRAY') {
-		replace_dashboard_values($_, $datasource_name) foreach @{$node};
+		replace_dashboard_values($_, $datasource_name, $datasource_uid) foreach @{$node};
 	}
 }
 
@@ -190,6 +212,82 @@ sub configure_host_variable {
 	$templating->{list} = [$host_variable];
 }
 
+sub configure_query_variable {
+	my ($variable, $name, $label, $query, $value) = @_;
+
+	$variable->{name} = $name;
+	$variable->{label} = $label;
+	$variable->{type} = 'query';
+	$variable->{query} = $query;
+	$variable->{refresh} = 1;
+	$variable->{hide} = 0;
+	$variable->{includeAll} = JSON::XS::false;
+	$variable->{multi} = JSON::XS::false;
+	$variable->{current} = {
+		selected => JSON::XS::true,
+		text => $value,
+		value => $value,
+	};
+	$variable->{options} = [{
+		selected => JSON::XS::true,
+		text => $value,
+		value => $value,
+	}];
+	return $variable;
+}
+
+sub configure_node_exporter_variables {
+	my ($dashboard, $target) = @_;
+	my $templating = $dashboard->{templating} ||= {};
+	my $job = $target->{job} || 'node-exporter';
+	my @variables = ref($templating->{list}) eq 'ARRAY' ? @{$templating->{list}} : ();
+	my @configured;
+	my %configured_names;
+
+	foreach my $variable (@variables) {
+		next unless ref($variable) eq 'HASH';
+		my $name = $variable->{name} || '';
+		next if $name eq 'ds_prometheus' || ($variable->{type} || '') eq 'datasource';
+
+		if ($name eq 'job') {
+			push @configured, configure_query_variable(
+				$variable,
+				'job',
+				'Job',
+				'label_values(up, job)',
+				$job,
+			);
+			$configured_names{job} = 1;
+		} elsif ($name eq 'node') {
+			push @configured, configure_query_variable(
+				$variable,
+				'node',
+				'Instance',
+				'label_values(up{job="$job"}, instance)',
+				$target->{target},
+			);
+			$configured_names{node} = 1;
+		} elsif ($name ne 'nodename') {
+			push @configured, $variable;
+		}
+	}
+
+	unless ($configured_names{job}) {
+		push @configured, configure_query_variable({}, 'job', 'Job', 'label_values(up, job)', $job);
+	}
+	unless ($configured_names{node}) {
+		push @configured, configure_query_variable(
+			{},
+			'node',
+			'Instance',
+			'label_values(up{job="$job"}, instance)',
+			$target->{target},
+		);
+	}
+
+	$templating->{list} = \@configured;
+}
+
 sub load_json {
 	my ($filename) = @_;
 	open(my $file, '<', $filename) || die "can't read $filename: $!";
@@ -197,6 +295,46 @@ sub load_json {
 	my $json = <$file>;
 	close($file) || die "can't close $filename: $!";
 	return decode_json($json);
+}
+
+sub assign_prometheus_jobs {
+	my ($targets) = @_;
+
+	foreach my $target (@{$targets}) {
+		die "invalid Prometheus target metadata\n" unless ref($target) eq 'HASH';
+	}
+
+	my $needs_jobs = grep {
+		!defined($_->{job}) || $_->{job} eq ''
+	} @{$targets};
+	return unless $needs_jobs;
+
+	my %jobs;
+	my $job_number = 0;
+	foreach my $target (@{$targets}) {
+		my $key = ($target->{scheme} || 'http') . '|' . ($target->{path} || '/metrics');
+		if (!exists $jobs{$key}) {
+			$job_number++;
+			$jobs{$key} = $job_number == 1 ? 'node-exporter' : 'node-exporter-' . $job_number;
+		}
+		$target->{job} = $jobs{$key};
+	}
+}
+
+sub load_targets {
+	my ($hosts, $hosttemplates) = @_;
+
+	if (-f $target_metadata_file) {
+		my $targets = load_json($target_metadata_file);
+		die "invalid Prometheus target metadata in $target_metadata_file\n"
+			unless ref($targets) eq 'ARRAY';
+		assign_prometheus_jobs($targets);
+		return @{$targets};
+	}
+
+	my @targets = get_hosts_prometheusinfo($hosts, $hosttemplates);
+	assign_prometheus_jobs(\@targets);
+	return @targets;
 }
 
 sub write_json {
@@ -253,34 +391,54 @@ sub write_dashboards {
 	make_path($home_dashboard_dir);
 	unlink glob("$dashboard_dir/*.json");
 	unlink $home_dashboard_file;
+	my @sources;
+	foreach my $source_config (@dashboard_sources) {
+		if (!-f $source_config->{file}) {
+			warn "Grafana dashboard source is missing: $source_config->{file}\n";
+			next;
+		}
+		push @sources, [$source_config, load_json($source_config->{file})];
+	}
 	return unless @{$targets};
-	return unless -f $source_file;
-
-	my $source = load_json($source_file);
-	my $is_first = 1;
+	my $home_written = 0;
 	foreach my $target (@{$targets}) {
-		my $dashboard = decode_json(encode_json($source));
-		my $hash = substr(sha1_hex($target->{host}), 0, 24);
-		$dashboard->{id} = undef;
-		$dashboard->{uid} = 'linux-' . $hash;
-		$dashboard->{title} = 'Linux Servers - ' . $target->{host};
-		delete $dashboard->{__inputs};
-		configure_host_variable($dashboard, $target->{target});
-		clean_legacy_targets($dashboard);
-		replace_dashboard_values($dashboard, $target->{datasource_name});
-		write_json("$dashboard_dir/linux-servers-$hash.json", $dashboard);
-		write_json($home_dashboard_file, $dashboard) if $is_first;
-		$is_first = 0;
+		foreach my $source_entry (@sources) {
+			my ($source_config, $source) = @{$source_entry};
+			my $dashboard = decode_json(encode_json($source));
+			my $hash = substr(sha1_hex($target->{host}), 0, 24);
+			$dashboard->{id} = undef;
+			$dashboard->{uid} = $source_config->{uid_prefix} . '-' . $hash;
+			$dashboard->{title} = $source_config->{title} . ' - ' . $target->{host};
+			delete $dashboard->{__inputs};
+			if ($source_config->{type} eq 'node-exporter-full') {
+				configure_node_exporter_variables($dashboard, $target);
+			} else {
+				configure_host_variable($dashboard, $target->{target});
+			}
+			clean_legacy_targets($dashboard);
+			replace_dashboard_values(
+				$dashboard,
+				$target->{datasource_name},
+				$target->{datasource_uid},
+			);
+			write_json(
+				$dashboard_dir . '/' . $source_config->{filename_prefix} . '-' . $hash . '.json',
+				$dashboard,
+			);
+			if (!$home_written && ($source_config->{default_home} || $source_config->{fallback_home})) {
+				write_json($home_dashboard_file, $dashboard);
+				$home_written = 1;
+			}
+		}
 	}
 }
 
 sub main {
 	my $config = XMLin('nag.xml', ForceArray => 1);
 	my $hosttemplates = $config->{hosttemplate} || {};
-	my @targets = get_hosts_prometheusinfo($config->{host}, $hosttemplates);
+	my @targets = load_targets($config->{host}, $hosttemplates);
 
 	warn "No Prometheus exporter service found in nag.xml\n" unless @targets;
-	warn "Grafana dashboard source is missing: $source_file\n" unless -f $source_file;
 
 	write_datasources(\@targets);
 	write_dashboards(\@targets);

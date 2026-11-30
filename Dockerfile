@@ -11,6 +11,7 @@ ENV CHECK_IPMI_SENSOR_VERSION=v3.14
 ENV CHECK_TRUENAS_EXTENDED_PLAY_VERSION=ebae18bc20fbebd512294fbdbf3fb8b2b64794c9
 ENV CHECK_SIP_VERSION=aa441910e624260c047b7dce9cd09c01bc57980d
 ENV GRAFANA_DASHBOARD_URL=https://grafana.com/api/dashboards/24467/revisions/1/download
+ENV GRAFANA_NODE_EXPORTER_DASHBOARD_URL=https://grafana.com/api/dashboards/1860/revisions/46/download
 
 RUN export DEBIAN_FRONTEND=noninteractive && \
 	# buster needed for older icinga
@@ -24,6 +25,7 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
 	apt-get install -y --install-recommends vim telnet tcpdump less acl runit cron git nginx icinga nagios-nrpe-plugin curl smokeping munin prometheus grafana fcgiwrap spawn-fcgi php-fpm make xalan xsltproc python3 python3-urllib3 python3-requests libxml2-utils libxml-simple-perl libjson-xs-perl libnet-openssh-perl libdbi-perl libdbd-pg-perl libfrontier-rpc-perl liburi-encode-perl libdata-uuid-perl libcapture-tiny-perl libdata-validate-domain-perl libdata-validate-ip-perl libnet-dns-perl libnet-ip-perl libmonitoring-plugin-perl libcpanel-json-xs-perl libswitch-perl bc freeipmi-tools nagios-plugins-contrib sipsak && \
 	mkdir -p /usr/local/share/grafana/dashboards && \
 	curl -fL --retry 3 "${GRAFANA_DASHBOARD_URL}" -o /usr/local/share/grafana/dashboards/linux-servers.json && \
+	curl -fL --retry 3 "${GRAFANA_NODE_EXPORTER_DASHBOARD_URL}" -o /usr/local/share/grafana/dashboards/node-exporter-full.json && \
 	# ace.js min
 	curl -fL https://raw.githubusercontent.com/ajaxorg/ace-builds/refs/tags/${ACEJS}/src-min/ace.js > /var/www/html/ace.js && \
 	# nagios-plugins-contrib upgrades
