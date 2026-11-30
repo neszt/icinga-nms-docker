@@ -28,20 +28,33 @@ if (isset($_GET['raw']) || strpos($_SERVER['HTTP_USER_AGENT'], 'curl') === 0 || 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NMS config</title>
 <style type="text/css" media="screen">
+html,
+body {
+	height: 100%;
+}
+
 body {
 	margin: 0;
+	overflow: hidden;
 }
 
 #service-menu {
+	position: fixed;
+	top: 0;
+	right: 0;
+	left: 0;
+	z-index: 1;
 	background: #272822;
 	box-sizing: border-box;
 	height: 40px;
 	padding: 0 12px;
+	overflow-x: auto;
 }
 
 #service-menu ul {
 	display: flex;
 	height: 100%;
+	min-width: max-content;
 	gap: 16px;
 	align-items: center;
 	margin: 0;
@@ -49,9 +62,18 @@ body {
 	list-style: none;
 }
 
+#service-menu li + li {
+	border-left: 1px solid rgba(248, 248, 242, 0.35);
+	padding-left: 16px;
+}
+
 #service-menu a {
 	color: #f8f8f2;
 	text-decoration: none;
+}
+
+#service-menu a[aria-current="page"] {
+	font-weight: bold;
 }
 
 #service-menu a:hover,
@@ -59,12 +81,28 @@ body {
 	text-decoration: underline;
 }
 
-#editor {
-	position: absolute;
+#service-content {
+	position: fixed;
+	top: 40px;
 	right: 0;
 	bottom: 0;
 	left: 0;
-	top: 40px;
+}
+
+#editor,
+#service-frame {
+	width: 100%;
+	height: 100%;
+}
+
+#service-frame {
+	display: block;
+	border: 0;
+}
+
+#editor[hidden],
+#service-frame[hidden] {
+	display: none;
 }
 </style>
 
@@ -73,18 +111,56 @@ body {
 <body>
 <nav id="service-menu" aria-label="Monitoring services">
 	<ul>
-		<li><a href="/icinga/" target="_blank" rel="noopener noreferrer">icinga</a></li>
-		<li><a href="/smokeping/" target="_blank" rel="noopener noreferrer">smokeping</a></li>
-		<li><a href="/munin/" target="_blank" rel="noopener noreferrer">munin</a></li>
-		<li><a href="/grafana/" target="_blank" rel="noopener noreferrer">grafana</a></li>
-		<li><a href="/prometheus/" target="_blank" rel="noopener noreferrer">prometheus</a></li>
+		<li><a href="#nms" data-service="nms" aria-current="page">NMS</a></li>
+		<li><a href="/icinga/" data-service="icinga">Icinga</a></li>
+		<li><a href="/smokeping/" data-service="smokeping">Smokeping</a></li>
+		<li><a href="/munin/" data-service="munin">Munin</a></li>
+		<li><a href="/grafana/" data-service="grafana">Grafana</a></li>
+		<li><a href="/prometheus/" data-service="prometheus">Prometheus</a></li>
 	</ul>
 </nav>
+<main id="service-content">
 <div id="editor"><?php
 if (is_file($path)) {
 	print htmlspecialchars(file_get_contents($path), ENT_QUOTES, 'UTF-8');
 }
 ?></div>
+<iframe id="service-frame" title="Monitoring service" hidden></iframe>
+</main>
 <script src="editor.js"></script>
+<script>
+(function() {
+	var menuLinks = document.querySelectorAll('#service-menu a');
+	var editor = document.getElementById('editor');
+	var serviceFrame = document.getElementById('service-frame');
+
+	function showService(link) {
+		var isNms = link.dataset.service === 'nms';
+
+		editor.hidden = !isNms;
+		serviceFrame.hidden = isNms;
+
+		if (!isNms && serviceFrame.dataset.url !== link.href) {
+			serviceFrame.src = link.href;
+			serviceFrame.dataset.url = link.href;
+		}
+
+		menuLinks.forEach(function(menuLink) {
+			if (menuLink === link) {
+				menuLink.setAttribute('aria-current', 'page');
+			} else {
+				menuLink.removeAttribute('aria-current');
+			}
+		});
+	}
+
+	menuLinks.forEach(function(link) {
+		link.addEventListener('click', function(event) {
+			event.preventDefault();
+			showService(link);
+		});
+	});
+})();
+</script>
 </body>
 </html>
