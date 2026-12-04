@@ -226,7 +226,7 @@ sub gen_services {#{{{
 		my $unknown = $e->{unknown} // 'yes';
 		my $warnings = $e->{warnings} // 'yes';
 		put(" notification_options c,r" . ( $unknown eq 'yes' ? ',u' : '' ) . ( $warnings eq 'yes' ? ',w' : '' ) . "\n");
-		if ( !$e->{active} ) {
+		if ( ( $e->{active} // 'yes' ) eq 'no' ) {
 			put(" active_checks_enabled 0\n");
 		}
 		if ( $e->{check_period} ) {
