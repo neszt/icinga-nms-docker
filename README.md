@@ -56,6 +56,12 @@ Grafana is available at `${NMS_URL}/grafana/`. The internal Grafana upstream rem
 
 Prometheus is available for authenticated manual queries at `${NMS_URL}/prometheus/`, for example `${NMS_URL}/prometheus/api/v1/query?query=up`. The endpoint is proxied to the local Prometheus listener and is protected by the same Basic Auth file.
 
+### SmokePing rawlog
+
+Set `SMOKEPING_RAWLOG` to a non-empty value to enable daily raw measurement logs for the SmokePing targets generated from `nag.xml`. The default is disabled when the variable is omitted or empty.
+
+SmokePing writes one tab-separated `.csv` file per target and day next to its RRD data under `/var/lib/smokeping`, for example `target.2026-12-03.csv`. The existing `./data/var/lib/smokeping` volume preserves these files.
+
 ### Account
 * htpasswd.users
 

@@ -137,7 +137,9 @@ sub main {#{{{
 		print "probe = $probe\n";
 		print "menu = $host\n";
 		print "title = $host" . ($e->{ip} ? " ($e->{ip})" : '') . "\n";
-		print "host = $ip\n\n";
+		print "host = $ip\n";
+		print "rawlog = %Y-%m-%d\n" if $ENV{SMOKEPING_RAWLOG};
+		print "\n";
 		foreach my $service ( keys %{$e->{services}} ) {
 			my @args = split('!', $service);
 			my $command = shift @args;
@@ -157,7 +159,9 @@ sub main {#{{{
 				if ( defined $ci->{arg1} ) {
 					print "$ci->{arg1} = $args[0]\n";
 				}
-				print "host = $ip\n\n";
+				print "host = $ip\n";
+				print "rawlog = %Y-%m-%d\n" if $ENV{SMOKEPING_RAWLOG};
+				print "\n";
 			}
 		}
 		$i++;
