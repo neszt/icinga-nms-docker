@@ -1,0 +1,117 @@
+#!/bin/sh
+
+set -eu
+
+cache_file=/var/cache/icinga/objects.cache
+
+print_config() {
+	cat <<'EOF'
+graph_title Icinga hosts and services
+graph_vlabel count
+graph_category icinga
+graph_args --lower-limit 0
+graph_info Number of registered Icinga hosts and services.
+hosts.label Hosts
+hosts.type GAUGE
+hosts.min 0
+hosts.draw LINE1
+hosts.info Number of registered Icinga hosts.
+services.label Services
+services.type GAUGE
+services.min 0
+services.draw LINE2
+services.info Number of registered Icinga services.
+EOF
+}
+
+print_values() {
+	if [ ! -r "$cache_file" ]; then
+		echo "icinga_counts: cannot read Icinga object cache: $cache_file" >&2
+		return 1
+	fi
+
+	awk '
+		function reset_object() {
+			object_type = ""
+			has_host_name = 0
+			has_service_description = 0
+			is_template = 0
+		}
+
+		function finish_object() {
+			if (object_type == "host" && has_host_name && !is_template) {
+				hosts++
+			} else if (object_type == "service" && has_service_description && !is_template) {
+				services++
+			}
+		}
+
+		BEGIN {
+			hosts = 0
+			services = 0
+			reset_object()
+		}
+
+		/^[[:space:]]*define[[:space:]]+host[[:space:]]*\{/ {
+			if (object_type != "") {
+				finish_object()
+			}
+			reset_object()
+			object_type = "host"
+			next
+		}
+
+		/^[[:space:]]*define[[:space:]]+service[[:space:]]*\{/ {
+			if (object_type != "") {
+				finish_object()
+			}
+			reset_object()
+			object_type = "service"
+			next
+		}
+
+		object_type != "" && /^[[:space:]]*host_name([[:space:]]|=)/ {
+			has_host_name = 1
+			next
+		}
+
+		object_type != "" && /^[[:space:]]*service_description([[:space:]]|=)/ {
+			has_service_description = 1
+			next
+		}
+
+		object_type != "" && /^[[:space:]]*register[[:space:]]*(=[[:space:]]*)?0([[:space:]]|#|$)/ {
+			is_template = 1
+			next
+		}
+
+		object_type != "" && /^[[:space:]]*}/ {
+			finish_object()
+			reset_object()
+			next
+		}
+
+		END {
+			if (object_type != "") {
+				finish_object()
+			}
+			printf "hosts.value %d\nservices.value %d\n", hosts, services
+		}
+	' "$cache_file"
+}
+
+case "${1-}" in
+	config)
+		print_config
+		;;
+	autoconf)
+		echo yes
+		;;
+	'')
+		print_values
+		;;
+	*)
+		echo "Usage: $0 [autoconf|config]" >&2
+		exit 1
+		;;
+esac
