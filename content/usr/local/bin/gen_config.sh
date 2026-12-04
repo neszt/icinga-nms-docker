@@ -74,6 +74,7 @@ for i in `find /etc/smokeping/config.d/ -type f | grep -v pathnames` ; do grep $
 # Munin
 #
 
+ln -sf /usr/local/munin/icinga_counts /etc/munin/plugins/icinga_counts
 ./nag2munin.pl > /etc/munin/munin-conf.d/nagios
 
 # Prometheus / Grafana
