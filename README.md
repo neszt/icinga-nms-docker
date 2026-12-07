@@ -66,6 +66,16 @@ Set `SMOKEPING_RAWLOG` to a non-empty value to enable daily raw measurement logs
 
 SmokePing writes one tab-separated `.csv` file per target and day next to its RRD data under `/var/lib/smokeping`, for example `target.2026-12-03.csv`. The existing `./data/var/lib/smokeping` volume preserves these files.
 
+### SmokePing logging
+
+SmokePing output is written to Docker stdout with the `[smokeping]` prefix, so it can be filtered from the container log:
+
+```bash
+docker compose logs -f icinga-nms | grep '\[smokeping\]'
+```
+
+`SMOKEPING_DEBUG` controls SmokePing's `--debug-daemon` mode. It accepts `yes`/`no`, `true`/`false`, `1`/`0`, and `on`/`off`; it defaults to `yes` to preserve the existing logging level. Debug mode includes probe commands, returned measurements, and the complete RRD update arguments. Set it to `no` when the normal error log is sufficient.
+
 ### Account
 * htpasswd.users
 

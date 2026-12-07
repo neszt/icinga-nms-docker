@@ -1,0 +1,60 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+use POSIX qw(WIFEXITED WIFSIGNALED WEXITSTATUS WTERMSIG);
+
+my $debug = exists $ENV{SMOKEPING_DEBUG} ? $ENV{SMOKEPING_DEBUG} : 'yes';
+$debug =~ s/^\s+|\s+$//g;
+$debug = lc $debug;
+
+my @debug_args;
+if ($debug eq '' || $debug eq 'no' || $debug eq 'false' || $debug eq '0' || $debug eq 'off') {
+	@debug_args = ();
+} elsif ($debug eq 'yes' || $debug eq 'true' || $debug eq '1' || $debug eq 'on') {
+	@debug_args = ('--debug-daemon');
+} else {
+	print STDERR "[smokeping] ERROR: invalid SMOKEPING_DEBUG value [$debug]\n";
+	exit 64;
+}
+
+pipe my $reader, my $writer or die "pipe: $!\n";
+my $pid = fork;
+defined $pid or die "fork: $!\n";
+
+if ($pid == 0) {
+	close $reader or die "close reader: $!\n";
+	open STDOUT, '>&', $writer or die "redirect stdout: $!\n";
+	open STDERR, '>&STDOUT' or die "redirect stderr: $!\n";
+	close $writer or die "close writer: $!\n";
+
+	exec(
+		'/usr/bin/perl',
+		'/usr/sbin/smokeping',
+		'--config=/etc/smokeping/config',
+		'--nodaemon',
+		'--logfile=/dev/stdout',
+		@debug_args,
+	);
+	die "exec /usr/sbin/smokeping: $!\n";
+}
+
+close $writer or die "close writer: $!\n";
+
+for my $signal (qw(HUP INT TERM)) {
+	$SIG{$signal} = sub {
+		kill $signal, $pid;
+	};
+}
+
+$| = 1;
+while (my $line = <$reader>) {
+	print "[smokeping] $line";
+}
+close $reader or die "close reader: $!\n";
+
+waitpid $pid, 0;
+my $status = $?;
+exit WEXITSTATUS($status) if WIFEXITED($status);
+exit 128 + WTERMSIG($status) if WIFSIGNALED($status);
+exit 1;
