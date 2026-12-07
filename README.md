@@ -74,7 +74,9 @@ SmokePing output is written to Docker stdout with the `[smokeping]` prefix, so i
 docker compose logs -f icinga-nms | grep '\[smokeping\]'
 ```
 
-`SMOKEPING_DEBUG` controls SmokePing's `--debug-daemon` mode. It accepts `yes`/`no`, `true`/`false`, `1`/`0`, and `on`/`off`; it defaults to `yes` to preserve the existing logging level. Debug mode includes probe commands, returned measurements, and the complete RRD update arguments. Set it to `no` when the normal error log is sufficient.
+The internal SmokePing log is deliberately sent through stderr because SmokePing uses stdout between probe processes for measurement data.
+
+`SMOKEPING_DEBUG` controls SmokePing's `--debug-daemon` mode. It accepts `yes`/`no`, `true`/`false`, `1`/`0`, and `on`/`off`; it defaults to `yes` to preserve the existing logging level. The interpreted values are printed during container startup. Debug mode includes probe commands, returned measurements, and the complete RRD update arguments. Set it to `no` when the normal error log is sufficient.
 
 ### Account
 * htpasswd.users

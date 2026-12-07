@@ -59,6 +59,26 @@ sed -i '/^cgiurl/d' /etc/smokeping/config.d/General
 echo cgiurl = $SMOKEPING_URL \# Autgenereated >> /etc/smokeping/config.d/General
 mkdir -p /var/run/smokeping /var/lib/smokeping/__cgi && chown smokeping: /var/lib/smokeping/__cgi
 
+if [ -n "${SMOKEPING_RAWLOG}" ]; then
+    echo " - SMOKEPING_RAWLOG: yes [daily rawlog enabled]"
+else
+    echo " - SMOKEPING_RAWLOG: no [no rawlog enabled]"
+fi
+
+SMOKEPING_DEBUG_VALUE=$(printf '%s' "${SMOKEPING_DEBUG-yes}" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+case "${SMOKEPING_DEBUG_VALUE}" in
+    yes|true|1|on)
+        echo " - SMOKEPING_DEBUG: yes [smokeping debugging enabled]"
+        ;;
+    no|false|0|off|'')
+        echo " - SMOKEPING_DEBUG: no [smokeping debugging disabled]"
+        ;;
+    *)
+        echo " - SMOKEPING_DEBUG: invalid [${SMOKEPING_DEBUG_VALUE}] [container startup failed]" >&2
+        exit 64
+        ;;
+esac
+
 if [ -z "${SMOKEPING_URL}" ]; then
     echo "SMOKEPING_URL is empty. Smokeping disabled."
 	touch "${SERVICE_STATE_DIR}/smokeping.disabled"
