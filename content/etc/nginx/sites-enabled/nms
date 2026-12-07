@@ -19,6 +19,9 @@ server {
 	}
 
 	location /icinga {
+		if (-f /var/run/nms-services/icinga.disabled) {
+			return 302 /service-disabled.html?service=Icinga;
+		}
 		alias /usr/share/icinga/htdocs;
 		index index.html;
 		auth_basic "Icinga Access";
@@ -26,12 +29,18 @@ server {
 	}
 
 	location /icinga/stylesheets {
+		if (-f /var/run/nms-services/icinga.disabled) {
+			return 302 /service-disabled.html?service=Icinga;
+		}
 		alias /etc/icinga/stylesheets;
 		auth_basic "Icinga Access";
 		auth_basic_user_file /config/htpasswd.users;
 	}
 
 	location /cgi-bin/icinga/ {
+		if (-f /var/run/nms-services/icinga.disabled) {
+			return 302 /service-disabled.html?service=Icinga;
+		}
 		root /usr/lib/cgi-bin/icinga;
 		rewrite ^/cgi-bin/icinga/(.*)\.cgi /$1.cgi break;
 		include /etc/nginx/fastcgi_params;
@@ -43,6 +52,9 @@ server {
 	}
 
 	location = /smokeping/ {
+		if (-f /var/run/nms-services/smokeping.disabled) {
+			return 302 /service-disabled.html?service=Smokeping;
+		}
 		include /etc/nginx/fastcgi_params;
 		fastcgi_param SCRIPT_FILENAME /usr/lib/cgi-bin/smokeping.cgi;
 		fastcgi_pass unix:/var/run/smokeping.socket;
@@ -56,6 +68,9 @@ server {
 	}
 
 	location ^~ /smokeping/ {
+		if (-f /var/run/nms-services/smokeping.disabled) {
+			return 302 /service-disabled.html?service=Smokeping;
+		}
 		alias /usr/share/smokeping/www/;
 		index smokeping.cgi;
 		auth_basic "Smokeping Access";
@@ -65,6 +80,9 @@ server {
 	}
 
 	location ^~ /munin-cgi/munin-cgi-graph/ {
+		if (-f /var/run/nms-services/munin.disabled) {
+			return 302 /service-disabled.html?service=Munin;
+		}
 		fastcgi_split_path_info ^(/munin-cgi/munin-cgi-graph)(.*);
 		fastcgi_param PATH_INFO $fastcgi_path_info;
 		fastcgi_pass unix:/var/run/fcgiwrap.socket;
@@ -77,6 +95,9 @@ server {
 	}
 
 	location /munin/static/ {
+		if (-f /var/run/nms-services/munin.disabled) {
+			return 302 /service-disabled.html?service=Munin;
+		}
 		alias /etc/munin/static/;
 		auth_basic "Munin Access";
 		auth_basic_user_file /config/htpasswd.users;
@@ -85,6 +106,9 @@ server {
 	}
 
 	location /munin/ {
+		if (-f /var/run/nms-services/munin.disabled) {
+			return 302 /service-disabled.html?service=Munin;
+		}
 		fastcgi_split_path_info ^(/munin)(.*);
 		fastcgi_param PATH_INFO $fastcgi_path_info;
 		fastcgi_pass unix:/var/run/fcgiwrap.socket;
@@ -97,10 +121,16 @@ server {
 	}
 
 	location = /grafana {
+		if (-f /var/run/nms-services/grafana.disabled) {
+			return 302 /service-disabled.html?service=Grafana;
+		}
 		return 301 /grafana/;
 	}
 
 	location ^~ /grafana/ {
+		if (-f /var/run/nms-services/grafana.disabled) {
+			return 302 /service-disabled.html?service=Grafana;
+		}
 		proxy_http_version 1.1;
 		proxy_pass http://127.0.0.1:3000;
 		proxy_set_header Host $http_host;
@@ -119,10 +149,16 @@ server {
 	}
 
 	location = /prometheus {
+		if (-f /var/run/nms-services/prometheus.disabled) {
+			return 302 /service-disabled.html?service=Prometheus;
+		}
 		return 301 /prometheus/;
 	}
 
 	location ^~ /prometheus/ {
+		if (-f /var/run/nms-services/prometheus.disabled) {
+			return 302 /service-disabled.html?service=Prometheus;
+		}
 		proxy_http_version 1.1;
 		proxy_pass http://127.0.0.1:9090/;
 		proxy_set_header Host $http_host;

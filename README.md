@@ -54,6 +54,8 @@ The optional service attribute `active` defaults to `yes` and can be omitted. In
 
 Prometheus and Grafana can be enabled independently with `PROMETHEUS_ENABLED` and `GRAFANA_ENABLED`. Both default to `yes`; set either value to `no` or leave it empty to remove that service from runit at container startup.
 
+When a service is disabled, its web endpoints redirect to an internal service-disabled page instead of returning a backend error.
+
 Grafana is available at `${NMS_URL}/grafana/`. The internal Grafana upstream remains HTTP; the externally visible protocol and hostname are derived from `NMS_URL`, so an HTTPS `NMS_URL` must be used together with the TLS-terminating nginx proxy. nginx protects Grafana with the existing `htpasswd.users` Basic Auth file and forwards the authenticated username to Grafana's auth proxy. Grafana creates that user automatically with the Viewer role.
 
 Prometheus is available for authenticated manual queries at `${NMS_URL}/prometheus/`, for example `${NMS_URL}/prometheus/api/v1/query?query=up`. The endpoint is proxied to the local Prometheus listener and is protected by the same Basic Auth file.

@@ -6,6 +6,12 @@
 
 test -f /config/nag.xml || cp -a /usr/local/config.sample/* /config/
 
+SERVICE_STATE_DIR=/var/run/nms-services
+mkdir -p "$SERVICE_STATE_DIR"
+for service in icinga smokeping munin prometheus grafana; do
+	rm -f "${SERVICE_STATE_DIR}/${service}.disabled"
+done
+
 #
 # Icinga
 #
@@ -25,6 +31,7 @@ sed -i "s,__ICINGA_EXTINFO__,$ICINGA_EXTINFO,g" /etc/nagios-plugins/config/matte
 
 if [ -z "${ICINGA_EXTINFO}" ]; then
     echo "ICINGA_EXTINFO is empty. Icinga disabled."
+	touch "${SERVICE_STATE_DIR}/icinga.disabled"
     rm -rf /etc/service/icinga
 fi
 
@@ -54,6 +61,7 @@ mkdir -p /var/run/smokeping /var/lib/smokeping/__cgi && chown smokeping: /var/li
 
 if [ -z "${SMOKEPING_URL}" ]; then
     echo "SMOKEPING_URL is empty. Smokeping disabled."
+	touch "${SERVICE_STATE_DIR}/smokeping.disabled"
     rm -rf /etc/service/smokeping
 fi
 
@@ -69,6 +77,7 @@ chown -R www-data: /var/lib/munin/cgi-tmp
 
 if [ -z "${MUNIN_URL}" ]; then
     echo "MUNIN_URL is empty. Munin disabled."
+	touch "${SERVICE_STATE_DIR}/munin.disabled"
     rm -rf /etc/cron.d/munin
 fi
 
@@ -86,6 +95,7 @@ case "${PROMETHEUS_ENABLED-yes}" in
     yes|true|1|on) ;;
     *)
         echo "PROMETHEUS_ENABLED is [${PROMETHEUS_ENABLED}]. Prometheus disabled."
+        touch "${SERVICE_STATE_DIR}/prometheus.disabled"
         rm -rf /etc/service/prometheus
         ;;
 esac
@@ -94,6 +104,7 @@ case "${GRAFANA_ENABLED-yes}" in
     yes|true|1|on) ;;
     *)
         echo "GRAFANA_ENABLED is [${GRAFANA_ENABLED}]. Grafana disabled."
+        touch "${SERVICE_STATE_DIR}/grafana.disabled"
         rm -rf /etc/service/grafana
         ;;
 esac
