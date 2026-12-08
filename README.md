@@ -78,6 +78,8 @@ The internal SmokePing log is deliberately sent through stderr because SmokePing
 
 `SMOKEPING_DEBUG` controls SmokePing's `--debug-daemon` mode. It accepts `yes`/`no`, `true`/`false`, `1`/`0`, and `on`/`off`; it defaults to `yes` to preserve the existing logging level. The interpreted values are printed during container startup. Debug mode includes probe commands, returned measurements, and the complete RRD update arguments. Set it to `no` when the normal error log is sufficient.
 
+The built-in SipSak probe leaves `params` empty. The Debian Bookworm SipSak build uses the local IP in the SIP `Via` header by default; adding `--numeric` switches it to FQDN mode and requires a dotted, resolvable container hostname.
+
 ### Account
 * htpasswd.users
 

@@ -86,7 +86,8 @@ step = 60
 timeout = 15
 # The following variables can be overridden in each target section
 keep_second = yes
-params = --numeric
+# Debian's sipsak build uses the local IP by default. Its --numeric option
+# selects the FQDN Via mode, which rejects a single-label container hostname.
 pings = 10
 sipsak_timeout = 2
 user = nobody
