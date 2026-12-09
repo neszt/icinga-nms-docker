@@ -8,7 +8,7 @@ test -f /config/nag.xml || cp -a /usr/local/config.sample/* /config/
 
 SERVICE_STATE_DIR=/var/run/nms-services
 mkdir -p "$SERVICE_STATE_DIR"
-for service in icinga smokeping munin prometheus grafana; do
+for service in icinga smokeping smokeping-rawlog-exporter munin prometheus grafana; do
 	rm -f "${SERVICE_STATE_DIR}/${service}.disabled"
 done
 
@@ -63,7 +63,10 @@ if [ -n "${SMOKEPING_RAWLOG}" ]; then
     echo " - SMOKEPING_RAWLOG: yes [daily rawlog enabled]"
 else
     echo " - SMOKEPING_RAWLOG: no [no rawlog enabled]"
+    touch "${SERVICE_STATE_DIR}/smokeping-rawlog-exporter.disabled"
+    rm -rf /etc/service/smokeping-rawlog-exporter
 fi
+chmod 755 /etc/service/smokeping-rawlog-exporter/run /etc/service/smokeping-rawlog-exporter/finish 2>/dev/null || true
 
 SMOKEPING_DEBUG_VALUE=$(printf '%s' "${SMOKEPING_DEBUG-yes}" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
 case "${SMOKEPING_DEBUG_VALUE}" in
@@ -165,6 +168,11 @@ git config --global pull.rebase false
 #
 
 cd /config && touch nag.xml && gen_config.sh 1
+
+if [ -n "${SMOKEPING_RAWLOG}" ]; then
+    /usr/bin/python3 /usr/local/bin/smokeping_rawlog_importer.py ||
+        echo "WARNING: SmokePing rawlog history import failed; continuing with live samples."
+fi
 
 #
 # Hosts

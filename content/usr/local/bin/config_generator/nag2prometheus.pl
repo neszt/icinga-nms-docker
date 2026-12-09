@@ -128,7 +128,8 @@ sub main {
 	print "global:\n";
 	print "  scrape_interval: 15s\n";
 	print "  evaluation_interval: 15s\n";
-	if (!@group_order) {
+	my $rawlog_enabled = $ENV{SMOKEPING_RAWLOG};
+	if (!@group_order && !$rawlog_enabled) {
 		print "scrape_configs: []\n";
 		return 0;
 	}
@@ -146,6 +147,13 @@ sub main {
 			print "        labels:\n";
 			print "          nms_host: " . yaml_quote($target->{host}) . "\n";
 		}
+	}
+
+	if ($rawlog_enabled) {
+		print "  - job_name: \"smokeping-rawlog\"\n";
+		print "    static_configs:\n";
+		print "      - targets:\n";
+		print "          - \"127.0.0.1:9375\"\n";
 	}
 
 	return 0;

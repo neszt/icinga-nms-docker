@@ -95,7 +95,7 @@ cp /config/radcli/* /etc/radcli/ 2>/dev/null || true
 #
 
 if pidof runsvdir >/dev/null; then
-	for service in smokeping fcgi-smokeping icinga munin-node prometheus grafana; do
+	for service in smokeping smokeping-rawlog-exporter fcgi-smokeping icinga munin-node prometheus grafana; do
 		test -d "/etc/service/$service" && sv restart "$service" || true
 	done
 fi

@@ -1,0 +1,3 @@
+#!/bin/sh
+
+echo "SmokePing rawlog exporter service stopped at $(date)"

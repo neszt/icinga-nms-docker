@@ -66,6 +66,10 @@ Set `SMOKEPING_RAWLOG` to a non-empty value to enable daily raw measurement logs
 
 SmokePing writes one tab-separated `.csv` file per target and day next to its RRD data under `/var/lib/smokeping`, for example `target.2026-12-03.csv`. The existing `./data/var/lib/smokeping` volume preserves these files.
 
+When rawlog is enabled, the container also runs a local Prometheus exporter and adds it to the generated Prometheus configuration. Grafana provisions a `SmokePing` dashboard in its own folder. The dashboard reads the sorted `ping1..pingN` values and displays the SmokePing-style nested smoke bands, median RTT, packet loss, and RTT statistics. Select a target in the dashboard variable; the target label is the relative rawlog path without the date suffix, for example `Nagios/ugyfel-bix-winext-hu`.
+
+On the first startup after enabling rawlog, existing CSV history is converted to OpenMetrics and backfilled into the Prometheus TSDB with `promtool`. A marker is stored in the Prometheus volume so the same history is not imported again on later restarts. New rows are then collected by the live exporter. If the backfill command fails, the error is logged and the container continues with live collection; the import is retried on the next startup.
+
 ### SmokePing logging
 
 SmokePing output is written to Docker stdout with the `[smokeping]` prefix, so it can be filtered from the container log:

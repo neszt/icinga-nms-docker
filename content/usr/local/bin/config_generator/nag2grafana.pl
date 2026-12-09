@@ -13,6 +13,7 @@ my $default_port = $ENV{PROMETHEUS_EXPORTER_PORT} || 9100;
 my $grafana_dashboard_uid_max_length = 40;
 my $source_file = $ENV{GRAFANA_DASHBOARD_SOURCE} || '/usr/local/share/grafana/dashboards/linux-servers.json';
 my $node_exporter_source_file = $ENV{GRAFANA_NODE_EXPORTER_DASHBOARD_SOURCE} || '/usr/local/share/grafana/dashboards/node-exporter-full.json';
+my $smokeping_source_file = $ENV{GRAFANA_SMOKEPING_DASHBOARD_SOURCE} || '/usr/local/share/grafana/dashboards/smokeping.json';
 my $target_metadata_file = '/etc/prometheus/nms-targets.json';
 my $datasource_dir = '/etc/grafana/provisioning/datasources';
 my $dashboard_dir = '/etc/grafana/provisioning/dashboards/generated';
@@ -37,6 +38,16 @@ my @dashboard_sources = (
 		type => 'nmsv1',
 		folder => 'NMSv1',
 		fallback_home => 1,
+	},
+	{
+		file => $smokeping_source_file,
+		filename_prefix => 'smokeping',
+		uid_prefix => 'smokeping',
+		title => 'SmokePing',
+		type => 'smokeping',
+		folder => 'SmokePing',
+		standalone => 1,
+		rawlog => 1,
 	},
 );
 
@@ -381,13 +392,22 @@ sub clear_dashboard_files {
 sub write_datasources {
 	my ($targets) = @_;
 	my $filename = "$datasource_dir/datasources.yaml";
+	my @datasources = @{$targets};
+	if ($ENV{SMOKEPING_RAWLOG}) {
+		push @datasources, {
+			host => 'SmokePing',
+			datasource_name => 'Prometheus - SmokePing',
+			datasource_uid => 'prometheus-smokeping',
+			synthetic => 1,
+		};
+	}
 
 	make_path($datasource_dir);
 	open(my $file, '>', $filename) || die "can't write $filename: $!";
 	binmode($file, ':encoding(UTF-8)');
 	print {$file} "apiVersion: 1\n";
 	print {$file} "prune: true\n";
-	if (!@{$targets}) {
+	if (!@datasources) {
 		print {$file} "datasources: []\n";
 		close($file) || die "can't close $filename: $!";
 		return;
@@ -395,12 +415,19 @@ sub write_datasources {
 
 	print {$file} "datasources:\n";
 	my $index = 0;
-	foreach my $target (@{$targets}) {
-		my $hash = substr(sha1_hex($target->{host}), 0, 24);
-		my $name = 'Prometheus - ' . $target->{host};
-		my $uid = 'prometheus-' . $hash;
-		$target->{datasource_name} = $name;
-		$target->{datasource_uid} = $uid;
+	foreach my $target (@datasources) {
+		my $name;
+		my $uid;
+		if ($target->{synthetic}) {
+			$name = $target->{datasource_name};
+			$uid = $target->{datasource_uid};
+		} else {
+			my $hash = substr(sha1_hex($target->{host}), 0, 24);
+			$name = 'Prometheus - ' . $target->{host};
+			$uid = 'prometheus-' . $hash;
+			$target->{datasource_name} = $name;
+			$target->{datasource_uid} = $uid;
+		}
 		print {$file} "  - name: " . yaml_quote($name) . "\n";
 		print {$file} "    uid: " . yaml_quote($uid) . "\n";
 		print {$file} "    type: prometheus\n";
@@ -430,17 +457,40 @@ sub write_dashboards {
 	unlink $home_dashboard_file;
 	my @sources;
 	foreach my $source_config (@dashboard_sources) {
+		next if $source_config->{rawlog} && !$ENV{SMOKEPING_RAWLOG};
 		if (!-f $source_config->{file}) {
 			warn "Grafana dashboard source is missing: $source_config->{file}\n";
 			next;
 		}
 		push @sources, [$source_config, load_json($source_config->{file})];
 	}
+	foreach my $source_entry (@sources) {
+		my ($source_config, $source) = @{$source_entry};
+		next unless $source_config->{standalone};
+
+		my $dashboard = decode_json(encode_json($source));
+		$dashboard->{id} = undef;
+		$dashboard->{uid} = $source_config->{uid_prefix};
+		$dashboard->{title} = $source_config->{title};
+		delete $dashboard->{__inputs};
+		clean_legacy_targets($dashboard);
+		replace_dashboard_values(
+			$dashboard,
+			'Prometheus - SmokePing',
+			'prometheus-smokeping',
+		);
+		my $source_dir = $dashboard_dir . '/' . $source_config->{folder};
+		write_json(
+			$source_dir . '/' . $source_config->{filename_prefix} . '.json',
+			$dashboard,
+		);
+	}
 	return unless @{$targets};
 	my $home_written = 0;
 	foreach my $target (@{$targets}) {
 		foreach my $source_entry (@sources) {
 			my ($source_config, $source) = @{$source_entry};
+			next if $source_config->{standalone};
 			my $dashboard = decode_json(encode_json($source));
 			my $hash = substr(sha1_hex($target->{host}), 0, 24);
 			my $uid = $source_config->{uid_prefix} . '-' . $hash;
@@ -479,7 +529,8 @@ sub main {
 	my $hosttemplates = $config->{hosttemplate} || {};
 	my @targets = load_targets($config->{host}, $hosttemplates);
 
-	warn "No Prometheus exporter service found in nag.xml\n" unless @targets;
+	warn "No Prometheus exporter service found in nag.xml\n"
+		unless @targets || $ENV{SMOKEPING_RAWLOG};
 
 	write_datasources(\@targets);
 	write_dashboards(\@targets);
