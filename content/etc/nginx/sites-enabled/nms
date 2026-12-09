@@ -1,6 +1,7 @@
 server {
 	listen 8080;
 	listen [::]:8080;
+	absolute_redirect off;
 
 	root /var/www/html;
 
