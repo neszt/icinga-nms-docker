@@ -169,11 +169,6 @@ git config --global pull.rebase false
 
 cd /config && touch nag.xml && gen_config.sh 1
 
-if [ -n "${SMOKEPING_RAWLOG}" ]; then
-    /usr/bin/python3 /usr/local/bin/smokeping_rawlog_importer.py ||
-        echo "WARNING: SmokePing rawlog history import failed; continuing with live samples."
-fi
-
 #
 # Hosts
 #
@@ -197,8 +192,21 @@ fi
 runsvdir /etc/service &
 RUNSVDIR_PID=$!
 
+RAWLOG_IMPORTER_PID=
+if [ -n "${SMOKEPING_RAWLOG}" ]; then
+    (
+        /usr/bin/python3 /usr/local/bin/smokeping_rawlog_importer.py ||
+            echo "WARNING: SmokePing rawlog history import failed; continuing with live samples."
+    ) &
+    RAWLOG_IMPORTER_PID=$!
+fi
+
 shutdown() {
     trap - TERM INT
+    if [ -n "${RAWLOG_IMPORTER_PID}" ] && kill -0 "$RAWLOG_IMPORTER_PID" 2>/dev/null; then
+        kill -TERM "$RAWLOG_IMPORTER_PID" 2>/dev/null || true
+        wait "$RAWLOG_IMPORTER_PID" 2>/dev/null || true
+    fi
     kill -HUP "$RUNSVDIR_PID" 2>/dev/null || true
     wait "$RUNSVDIR_PID" 2>/dev/null || true
     for service in /etc/service/*; do
