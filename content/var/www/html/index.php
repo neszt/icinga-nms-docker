@@ -21,6 +21,9 @@ if (isset($_GET['raw']) || strpos($_SERVER['HTTP_USER_AGENT'], 'curl') === 0 || 
 	}
 	die;
 }
+
+$displayUser = htmlspecialchars($_SERVER['REMOTE_USER'] ?? '', ENT_QUOTES, 'UTF-8');
+$displayIp = htmlspecialchars($_SERVER['REMOTE_ADDR'] ?? '', ENT_QUOTES, 'UTF-8');
 ?><!DOCTYPE html>
 <html>
 <head>
@@ -65,6 +68,12 @@ body {
 #service-menu li + li {
 	border-left: 1px solid rgba(248, 248, 242, 0.35);
 	padding-left: 16px;
+}
+
+#service-menu .session-info {
+	margin-left: auto;
+	color: #f8f8f2;
+	white-space: nowrap;
 }
 
 #service-menu a {
@@ -117,6 +126,9 @@ body {
 		<li><a href="/munin/" data-service="munin">Munin</a></li>
 		<li><a href="/grafana/" data-service="grafana">Grafana</a></li>
 		<li><a href="/prometheus/" data-service="prometheus">Prometheus</a></li>
+		<li class="session-info" aria-label="Authenticated user and client IP">
+			User: <?php print $displayUser; ?> | IP: <?php print $displayIp; ?>
+		</li>
 	</ul>
 </nav>
 <main id="service-content">
