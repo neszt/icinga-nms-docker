@@ -3,6 +3,7 @@
 import os
 import re
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -184,7 +185,11 @@ def render_metrics():
                 {"target": target, "slot": index},
             ))
 
-    return "".join(output)
+    body = "".join(output)
+    sample_count = sum(
+        1 for line in output if line and not line.startswith("#")
+    )
+    return body, len(samples), sample_count
 
 
 class MetricsHandler(BaseHTTPRequestHandler):
@@ -194,7 +199,19 @@ class MetricsHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
         elif self.path == "/metrics":
-            body = render_metrics().encode("utf-8")
+            started = time.monotonic()
+            metrics, target_count, sample_count = render_metrics()
+            body = metrics.encode("utf-8")
+            duration_ms = (time.monotonic() - started) * 1000
+            print(
+                "SmokePing rawlog scrape: targets={} samples={} bytes={} duration_ms={:.1f}".format(
+                    target_count,
+                    sample_count,
+                    len(body),
+                    duration_ms,
+                ),
+                flush=True,
+            )
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
         else:
