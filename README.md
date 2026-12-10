@@ -27,6 +27,13 @@ $ cp .env.sample .env
 $ ./start.sh
 ```
 
+The Compose file supplies defaults when variables are omitted: image `latest`,
+host port `9990`, `ICINGA_FORCE_PING4=0`, the sample NMS URLs, `TIMEZONE=UTC`,
+enabled Prometheus/Grafana services, exporter port `9100`, and Prometheus
+retention `30d`. Git configuration synchronization and SMS notifications are
+disabled when their values are empty. Set the corresponding values in `.env`
+when using those features.
+
 ### Available Multi-Arch Images
 
 [CI/CD](https://github.com/neszt/icinga-nms-docker/actions) will automatically build, test and push new images to container registries. Currently, the following registries are supported:

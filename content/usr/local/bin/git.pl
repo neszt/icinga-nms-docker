@@ -6,7 +6,11 @@ use warnings;
 sub main {
 	my $force = shift // 0;
 
-	my $git_ssh_url = $ENV{GIT_CONFIG_STORE_SSH_URL} // die "Must give GIT_CONFIG_STORE_SSH_URL!";
+	my $git_ssh_url = $ENV{GIT_CONFIG_STORE_SSH_URL} // '';
+	if ( $git_ssh_url eq '' ) {
+		print STDERR "GIT_CONFIG_STORE_SSH_URL is empty. Git config sync disabled.\n";
+		return 0;
+	}
 
 	chdir('/config') or die "Error: cannot chdir to /config: $!";
 
