@@ -263,77 +263,77 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_seconds{target=~\"${target:regex}\",slot=\"1\"}",
+          "expr": "smokeping_rtt_seconds{target=\"${target:raw}\",slot=\"1\"}",
           "legendFormat": "p1",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_seconds{target=~\"${target:regex}\",slot=\"2\"}",
+          "expr": "smokeping_rtt_seconds{target=\"${target:raw}\",slot=\"2\"}",
           "legendFormat": "p2",
           "range": true,
           "refId": "B"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_seconds{target=~\"${target:regex}\",slot=\"3\"}",
+          "expr": "smokeping_rtt_seconds{target=\"${target:raw}\",slot=\"3\"}",
           "legendFormat": "p3",
           "range": true,
           "refId": "C"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_seconds{target=~\"${target:regex}\",slot=\"4\"}",
+          "expr": "smokeping_rtt_seconds{target=\"${target:raw}\",slot=\"4\"}",
           "legendFormat": "p4",
           "range": true,
           "refId": "D"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_seconds{target=~\"${target:regex}\",slot=\"5\"}",
+          "expr": "smokeping_rtt_seconds{target=\"${target:raw}\",slot=\"5\"}",
           "legendFormat": "p5",
           "range": true,
           "refId": "E"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_seconds{target=~\"${target:regex}\",slot=\"6\"}",
+          "expr": "smokeping_rtt_seconds{target=\"${target:raw}\",slot=\"6\"}",
           "legendFormat": "p6",
           "range": true,
           "refId": "F"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_seconds{target=~\"${target:regex}\",slot=\"7\"}",
+          "expr": "smokeping_rtt_seconds{target=\"${target:raw}\",slot=\"7\"}",
           "legendFormat": "p7",
           "range": true,
           "refId": "G"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_seconds{target=~\"${target:regex}\",slot=\"8\"}",
+          "expr": "smokeping_rtt_seconds{target=\"${target:raw}\",slot=\"8\"}",
           "legendFormat": "p8",
           "range": true,
           "refId": "H"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_seconds{target=~\"${target:regex}\",slot=\"9\"}",
+          "expr": "smokeping_rtt_seconds{target=\"${target:raw}\",slot=\"9\"}",
           "legendFormat": "p9",
           "range": true,
           "refId": "I"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_seconds{target=~\"${target:regex}\",slot=\"10\"}",
+          "expr": "smokeping_rtt_seconds{target=\"${target:raw}\",slot=\"10\"}",
           "legendFormat": "p10",
           "range": true,
           "refId": "J"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_median_seconds{target=~\"${target:regex}\"}",
+          "expr": "smokeping_rtt_median_seconds{target=\"${target:raw}\"}",
           "legendFormat": "median",
           "range": true,
           "refId": "K"
@@ -434,14 +434,14 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "100 * smokeping_loss_packets{target=~\"${target:regex}\"} / smokeping_pings_sent{target=~\"${target:regex}\"}",
+          "expr": "100 * smokeping_loss_packets{target=\"${target:raw}\"} / smokeping_pings_sent{target=\"${target:raw}\"}",
           "legendFormat": "{{target}} loss %",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_loss_packets{target=~\"${target:regex}\"}",
+          "expr": "smokeping_loss_packets{target=\"${target:raw}\"}",
           "legendFormat": "Lost packets",
           "range": true,
           "refId": "B"
@@ -497,28 +497,28 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_average_seconds{target=~\"${target:regex}\"}",
+          "expr": "smokeping_rtt_average_seconds{target=\"${target:raw}\"}",
           "legendFormat": "{{target}} average",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_stddev_seconds{target=~\"${target:regex}\"}",
+          "expr": "smokeping_rtt_stddev_seconds{target=\"${target:raw}\"}",
           "legendFormat": "{{target}} stddev",
           "range": true,
           "refId": "B"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_min_seconds{target=~\"${target:regex}\"}",
+          "expr": "smokeping_rtt_min_seconds{target=\"${target:raw}\"}",
           "legendFormat": "{{target}} min",
           "range": true,
           "refId": "C"
         },
         {
           "editorMode": "code",
-          "expr": "smokeping_rtt_max_seconds{target=~\"${target:regex}\"}",
+          "expr": "smokeping_rtt_max_seconds{target=\"${target:raw}\"}",
           "legendFormat": "{{target}} max",
           "range": true,
           "refId": "D"
