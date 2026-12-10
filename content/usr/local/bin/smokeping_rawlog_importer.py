@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from smokeping_rawlog_exporter import RAWLOG_ROOT, parse_rawlog_line, target_name
@@ -12,7 +13,11 @@ from smokeping_rawlog_exporter import RAWLOG_ROOT, parse_rawlog_line, target_nam
 
 PROMETHEUS_ROOT = Path(os.environ.get("PROMETHEUS_DATA_DIR", "/var/lib/prometheus"))
 PROMTOOL = os.environ.get("PROMTOOL", "/usr/bin/promtool")
-MARKER = PROMETHEUS_ROOT / ".smokeping-rawlog-backfill-complete"
+LEGACY_MARKER = PROMETHEUS_ROOT / ".smokeping-rawlog-backfill-complete"
+MARKER = PROMETHEUS_ROOT / ".smokeping-rawlog-backfill-v2-complete"
+BACKFILL_SAFETY_WINDOW_SECONDS = int(
+    os.environ.get("SMOKEPING_RAWLOG_BACKFILL_SAFETY_WINDOW", "10800")
+)
 
 METRIC_HELP = {
     "smokeping_up": "Whether a valid rawlog sample is available.",
@@ -39,6 +44,7 @@ def add_sample(series, metric, labels, timestamp, value):
 
 def load_series():
     series = {}
+    cutoff = int(time.time()) - BACKFILL_SAFETY_WINDOW_SECONDS
     if not RAWLOG_ROOT.is_dir():
         return series
 
@@ -55,6 +61,8 @@ def load_series():
                             continue
                         sample = parse_rawlog_line(line)
                         if sample is None:
+                            continue
+                        if sample["timestamp"] >= cutoff:
                             continue
                         timestamp = int(round(sample["timestamp"] * 1000))
                         labels = {"target": target}
@@ -147,11 +155,11 @@ def write_openmetrics(filename, series):
                 )
                 for timestamp, value in sorted(series[(metric, label_items)].items()):
                     output.write(
-                        "{}{{{}}} {} {}\n".format(
+                        "{}{{{}}} {} {:.3f}\n".format(
                             metric,
                             label_text,
                             format_value(value),
-                            timestamp,
+                            timestamp / 1000.0,
                         )
                     )
         output.write("# EOF\n")
@@ -182,6 +190,11 @@ def import_blocks(openmetrics, output_dir):
 def main():
     if MARKER.exists():
         return 0
+    if LEGACY_MARKER.exists():
+        raise RuntimeError(
+            "legacy rawlog backfill marker found; remove or move the Prometheus "
+            "data directory before retrying the corrected backfill"
+        )
 
     series = load_series()
     if not series:
