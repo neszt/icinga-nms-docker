@@ -27,6 +27,13 @@ $ cp .env.sample .env
 $ ./start.sh
 ```
 
+The Compose file supplies defaults when variables are omitted: image `latest`,
+host port `9990`, `ICINGA_FORCE_PING4=0`, the sample NMS URLs, `TIMEZONE=UTC`,
+enabled Prometheus/Grafana services, exporter port `9100`, and Prometheus
+retention `30d`. Git configuration synchronization and SMS notifications are
+disabled when their values are empty. Set the corresponding values in `.env`
+when using those features.
+
 ### Available Multi-Arch Images
 
 [CI/CD](https://github.com/neszt/icinga-nms-docker/actions) will automatically build, test and push new images to container registries. Currently, the following registries are supported:
@@ -48,7 +55,7 @@ Add a service named `prometheus`, `node_exporter`, or `exporter` to a host or ho
 <service name="node_exporter" command="check_prometheus!9100" warnings="yes" unknown="no"/>
 ```
 
-The container runs a local Prometheus instance, scrapes the matching `/metrics` endpoints every 15 seconds, and provisions one Grafana Prometheus datasource and two dashboards for every matching host. The dashboards are organized into the `NMSv1` and `NMS - Node Exporter Full` Grafana folders. The existing dashboard is named `NMSv1`; the [Node Exporter Full](https://grafana.com/grafana/dashboards/1860-node-exporter-full/) dashboard is also available and is used as the default Grafana home dashboard. Generated dashboard UIDs use a 24-character host hash and must remain within Grafana's 40-character UID limit; the generator validates this automatically. The default retention is 30 days and can be changed with `PROMETHEUS_RETENTION_TIME` using Prometheus duration units such as `30d` or `1y`. The dashboards are downloaded during the image build from [Grafana dashboard 24467](https://grafana.com/api/dashboards/24467/revisions/1/download) and [Grafana dashboard 1860](https://grafana.com/api/dashboards/1860/revisions/46/download).
+The container runs a local Prometheus instance, scrapes the matching `/metrics` endpoints every 15 seconds, and provisions one Grafana Prometheus datasource and two dashboards for every matching host. It also provisions a generated `Node Exporter Full - Fleet` dashboard that repeats the original panels for all selected instances and uses a shared Prometheus datasource. The per-host dashboards are organized into the `NMSv1` and `NMS - Node Exporter Full` Grafana folders; the Fleet dashboard is in `NMS - Node Exporter Fleet`. The existing dashboard is named `NMSv1`; the [Node Exporter Full](https://grafana.com/grafana/dashboards/1860-node-exporter-full/) dashboard is also available and is used as the default Grafana home dashboard. Generated dashboard UIDs use a 24-character host hash and must remain within Grafana's 40-character UID limit; the generator validates this automatically. The default retention is 30 days and can be changed with `PROMETHEUS_RETENTION_TIME` using Prometheus duration units such as `30d` or `1y`. The dashboards are downloaded during the image build from [Grafana dashboard 24467](https://grafana.com/api/dashboards/24467/revisions/1/download) and [Grafana dashboard 1860](https://grafana.com/api/dashboards/1860/revisions/46/download).
 
 The optional service attribute `active` defaults to `yes` and can be omitted; configuration reformatting does not add `active="yes"` back to the XML. In the generated Icinga configuration, `active="no"` keeps the service definition but disables its active checks (`active_checks_enabled 0`); it does not remove the service, so passive checks and notifications remain possible. The `active` attribute is currently used only by the Icinga generator: Munin and SmokePing generation is based on service names/commands, while Prometheus and Grafana generation detects exporter services, so `active="no"` does not suppress those generated targets.
 
@@ -68,7 +75,9 @@ SmokePing writes one tab-separated `.csv` file per target and day next to its RR
 
 When rawlog is enabled, the container also runs a local Prometheus exporter and adds it to the generated Prometheus configuration. Grafana provisions a `SmokePing` dashboard in its own folder. The dashboard reads the sorted `ping1..pingN` values and displays the SmokePing-style nested smoke bands, median RTT, packet loss, and RTT statistics. Select a target in the dashboard variable; the target label is the relative rawlog path without the date suffix, for example `Nagios/ugyfel-bix-winext-hu`.
 
-On the first startup after enabling rawlog, existing CSV history is converted to OpenMetrics and backfilled into the Prometheus TSDB with `promtool`. A marker is stored in the Prometheus volume so the same history is not imported again on later restarts. New rows are then collected by the live exporter. If the backfill command fails, the error is logged and the container continues with live collection; the import is retried on the next startup.
+On the first startup after enabling rawlog, existing CSV history is converted to OpenMetrics and backfilled into the Prometheus TSDB with `promtool`. The OpenMetrics backfill timestamps are written in seconds as required by the format. The most recent three hours are left to the live exporter so the backfill does not overlap Prometheus's active head. A versioned marker is stored in the Prometheus volume so the same history is not imported again on later restarts. New rows are then collected by the live exporter. If the backfill command fails, the error is logged and the container continues with live collection; the import is retried on the next startup.
+
+If a deployment used an earlier rawlog image, its Prometheus volume can contain invalid backfill blocks with millisecond timestamps. Stop the container, move `./data/var/lib/prometheus` to a backup, create a new empty directory, and start the container again; the SmokePing CSV volume is independent and is preserved. The corrected importer will rebuild the older history and leave the latest three hours for live scraping.
 
 ### SmokePing logging
 

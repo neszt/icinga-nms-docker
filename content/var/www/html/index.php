@@ -23,7 +23,7 @@ if (isset($_GET['raw']) || strpos($_SERVER['HTTP_USER_AGENT'], 'curl') === 0 || 
 }
 
 $displayUser = htmlspecialchars($_SERVER['REMOTE_USER'] ?? '', ENT_QUOTES, 'UTF-8');
-$displayIp = htmlspecialchars($_SERVER['REMOTE_ADDR'] ?? '', ENT_QUOTES, 'UTF-8');
+$displayIp = htmlspecialchars(($_SERVER['HTTP_X_REAL_IP'] ?? '') ?: ($_SERVER['REMOTE_ADDR'] ?? ''), ENT_QUOTES, 'UTF-8');
 ?><!DOCTYPE html>
 <html>
 <head>

@@ -19,6 +19,8 @@ my $datasource_dir = '/etc/grafana/provisioning/datasources';
 my $dashboard_dir = '/etc/grafana/provisioning/dashboards/generated';
 my $home_dashboard_dir = '/etc/grafana/dashboards';
 my $home_dashboard_file = "$home_dashboard_dir/home.json";
+my $fleet_datasource_name = 'Prometheus - Fleet';
+my $fleet_datasource_uid = 'prometheus-fleet';
 
 my @dashboard_sources = (
 	{
@@ -29,6 +31,15 @@ my @dashboard_sources = (
 		type => 'node-exporter-full',
 		folder => 'NMS - Node Exporter Full',
 		default_home => 1,
+	},
+	{
+		file => $node_exporter_source_file,
+		filename_prefix => 'node-exporter-fleet',
+		uid_prefix => 'node-exporter-fleet',
+		title => 'Node Exporter Full - Fleet',
+		type => 'node-exporter-fleet',
+		folder => 'NMS - Node Exporter Fleet',
+		fleet => 1,
 	},
 	{
 		file => $source_file,
@@ -253,6 +264,26 @@ sub configure_query_variable {
 	return $variable;
 }
 
+sub configure_fleet_query_variable {
+	my ($variable, $name, $label, $query) = @_;
+
+	$variable = configure_query_variable($variable, $name, $label, $query, 'All');
+	$variable->{includeAll} = JSON::XS::true;
+	$variable->{multi} = JSON::XS::true;
+	$variable->{allValue} = '.*';
+	$variable->{current} = {
+		selected => JSON::XS::true,
+		text => 'All',
+		value => '$__all',
+	};
+	$variable->{options} = [{
+		selected => JSON::XS::true,
+		text => 'All',
+		value => '$__all',
+	}];
+	return $variable;
+}
+
 sub configure_node_exporter_variables {
 	my ($dashboard, $target) = @_;
 	my $templating = $dashboard->{templating} ||= {};
@@ -303,6 +334,97 @@ sub configure_node_exporter_variables {
 	}
 
 	$templating->{list} = \@configured;
+}
+
+sub configure_node_exporter_fleet_variables {
+	my ($dashboard) = @_;
+	my $templating = $dashboard->{templating} ||= {};
+	my @variables = ref($templating->{list}) eq 'ARRAY' ? @{$templating->{list}} : ();
+	my @configured;
+	my %configured_names;
+
+	foreach my $variable (@variables) {
+		next unless ref($variable) eq 'HASH';
+		my $name = $variable->{name} || '';
+		next if $name eq 'ds_prometheus' || ($variable->{type} || '') eq 'datasource';
+
+		if ($name eq 'job') {
+			push @configured, configure_fleet_query_variable(
+				$variable,
+				'job',
+				'Job',
+				'label_values(up, job)',
+			);
+			$configured_names{job} = 1;
+		} elsif ($name eq 'node') {
+			push @configured, configure_fleet_query_variable(
+				$variable,
+				'node',
+				'Instance',
+				'label_values(up{job=~"$job"}, instance)',
+			);
+			$configured_names{node} = 1;
+		} elsif ($name ne 'nodename') {
+			push @configured, $variable;
+		}
+	}
+
+	unless ($configured_names{job}) {
+		push @configured, configure_fleet_query_variable(
+			{},
+			'job',
+			'Job',
+			'label_values(up, job)',
+		);
+	}
+	unless ($configured_names{node}) {
+		push @configured, configure_fleet_query_variable(
+			{},
+			'node',
+			'Instance',
+			'label_values(up{job=~"$job"}, instance)',
+		);
+	}
+
+	$templating->{list} = \@configured;
+}
+
+sub configure_node_exporter_fleet_queries {
+	my ($node) = @_;
+
+	if (ref($node) eq 'HASH') {
+		foreach my $key (keys %{$node}) {
+			if ($key eq 'expr' && !ref($node->{$key}) && defined($node->{$key})) {
+				$node->{$key} =~ s/(\binstance\s*)=\s*("\$node")/$1=~$2/g;
+				$node->{$key} =~ s/(\bjob\s*)=\s*("\$job")/$1=~$2/g;
+			} else {
+				configure_node_exporter_fleet_queries($node->{$key});
+			}
+		}
+	} elsif (ref($node) eq 'ARRAY') {
+		configure_node_exporter_fleet_queries($_) foreach @{$node};
+	}
+}
+
+sub configure_node_exporter_fleet_panels {
+	my ($panels) = @_;
+
+	return unless ref($panels) eq 'ARRAY';
+	foreach my $panel (@{$panels}) {
+		next unless ref($panel) eq 'HASH';
+
+		my $has_targets = ref($panel->{targets}) eq 'ARRAY' && @{$panel->{targets}};
+		if (($panel->{type} || '') ne 'row' && $has_targets) {
+			$panel->{repeat} = 'node';
+			$panel->{repeatDirection} = 'h';
+			$panel->{title} = $panel->{title}
+				? $panel->{title} . ' - $node'
+				: '$node';
+		}
+
+		configure_node_exporter_fleet_panels($panel->{panels})
+			if ref($panel->{panels}) eq 'ARRAY';
+	}
 }
 
 sub load_json {
@@ -415,6 +537,14 @@ sub write_datasources {
 
 	print {$file} "datasources:\n";
 	my $index = 0;
+	if (@{$targets}) {
+		push @datasources, {
+			host => 'Fleet',
+			datasource_name => $fleet_datasource_name,
+			datasource_uid => $fleet_datasource_uid,
+			synthetic => 1,
+		};
+	}
 	foreach my $target (@datasources) {
 		my $name;
 		my $uid;
@@ -486,11 +616,35 @@ sub write_dashboards {
 		);
 	}
 	return unless @{$targets};
+	foreach my $source_entry (@sources) {
+		my ($source_config, $source) = @{$source_entry};
+		next unless $source_config->{fleet};
+
+		my $dashboard = decode_json(encode_json($source));
+		$dashboard->{id} = undef;
+		$dashboard->{uid} = $source_config->{uid_prefix};
+		$dashboard->{title} = $source_config->{title};
+		delete $dashboard->{__inputs};
+		configure_node_exporter_fleet_variables($dashboard);
+		configure_node_exporter_fleet_queries($dashboard);
+		configure_node_exporter_fleet_panels($dashboard->{panels});
+		clean_legacy_targets($dashboard);
+		replace_dashboard_values(
+			$dashboard,
+			$fleet_datasource_name,
+			$fleet_datasource_uid,
+		);
+		my $source_dir = $dashboard_dir . '/' . $source_config->{folder};
+		write_json(
+			$source_dir . '/' . $source_config->{filename_prefix} . '.json',
+			$dashboard,
+		);
+	}
 	my $home_written = 0;
 	foreach my $target (@{$targets}) {
 		foreach my $source_entry (@sources) {
 			my ($source_config, $source) = @{$source_entry};
-			next if $source_config->{standalone};
+			next if $source_config->{standalone} || $source_config->{fleet};
 			my $dashboard = decode_json(encode_json($source));
 			my $hash = substr(sha1_hex($target->{host}), 0, 24);
 			my $uid = $source_config->{uid_prefix} . '-' . $hash;
