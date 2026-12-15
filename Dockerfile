@@ -22,7 +22,8 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
 	curl -fsSL https://apt.grafana.com/gpg.key | gpg --dearmor -o /etc/apt/keyrings/grafana.gpg && \
 	echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main" > /etc/apt/sources.list.d/grafana.list && \
 	apt-get update && apt-get -y dist-upgrade && \
-	apt-get install -y --install-recommends vim telnet tcpdump less acl runit cron git nginx icinga nagios-nrpe-plugin curl smokeping munin prometheus grafana fcgiwrap spawn-fcgi php-fpm make xalan xsltproc python3 python3-urllib3 python3-requests libxml2-utils libxml-simple-perl libjson-xs-perl libnet-openssh-perl libdbi-perl libdbd-pg-perl libfrontier-rpc-perl liburi-encode-perl libdata-uuid-perl libcapture-tiny-perl libdata-validate-domain-perl libdata-validate-ip-perl libnet-dns-perl libnet-ip-perl libmonitoring-plugin-perl libcpanel-json-xs-perl libswitch-perl bc freeipmi-tools nagios-plugins-contrib sipsak && \
+	apt-get install -y --install-recommends vim telnet tcpdump less acl runit cron git nginx icinga nagios-nrpe-plugin curl smokeping munin fcgiwrap spawn-fcgi php-fpm make xalan xsltproc python3 python3-urllib3 python3-requests libxml2-utils libxml-simple-perl libjson-xs-perl libnet-openssh-perl libdbi-perl libdbd-pg-perl libfrontier-rpc-perl liburi-encode-perl libdata-uuid-perl libcapture-tiny-perl libdata-validate-domain-perl libdata-validate-ip-perl libnet-dns-perl libnet-ip-perl libmonitoring-plugin-perl libcpanel-json-xs-perl libswitch-perl bc freeipmi-tools nagios-plugins-contrib sipsak && \
+	apt-get install -y --no-install-recommends prometheus grafana && \
 	mkdir -p /usr/local/share/grafana/dashboards && \
 	curl -fL --retry 3 "${GRAFANA_DASHBOARD_URL}" -o /usr/local/share/grafana/dashboards/linux-servers.json && \
 	curl -fL --retry 3 "${GRAFANA_NODE_EXPORTER_DASHBOARD_URL}" -o /usr/local/share/grafana/dashboards/node-exporter-full.json && \
@@ -64,6 +65,8 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
 	# Clean apt cache
 	apt-get clean && \
 	rm -rf /var/lib/apt/lists/* && \
+	# Clean doc and manpages
+	rm -rf /usr/share/doc /usr/share/man && \
 	# COPY content / fix, see: https://github.com/docker/buildx/issues/150
 	rm -rf /etc/service
 
