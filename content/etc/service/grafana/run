@@ -1,5 +1,7 @@
 #!/bin/sh
 
+exec 2>&1
+
 set -- \
 	--config=/etc/grafana/grafana.ini \
 	--homepath=/usr/share/grafana \

@@ -1,3 +1,4 @@
 #!/bin/sh
 
+exec 2>&1
 exec /usr/bin/python3 /usr/local/bin/smokeping_rawlog_exporter.py

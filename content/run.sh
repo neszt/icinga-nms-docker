@@ -1,6 +1,15 @@
 #!/bin/bash
 
 #
+# Logging: startup output gets the [init] prefix, runit log services prefix the service output
+#
+
+exec 3>&1 4>&2 > >(exec /bin/sed -u 's/^/[init] /') 2>&1
+INIT_LOG_PID=$!
+# Flush the prefixed startup output if the script exits early.
+trap 'exec 1>&3 2>&4; wait "$INIT_LOG_PID" 2>/dev/null' EXIT
+
+#
 # Default config, sample files, account: admin / admin
 #
 
@@ -66,15 +75,16 @@ else
     touch "${SERVICE_STATE_DIR}/smokeping-rawlog-exporter.disabled"
     rm -rf /etc/service/smokeping-rawlog-exporter
 fi
-chmod 755 /etc/service/smokeping-rawlog-exporter/run /etc/service/smokeping-rawlog-exporter/finish 2>/dev/null || true
 
 SMOKEPING_DEBUG_VALUE=$(printf '%s' "${SMOKEPING_DEBUG-yes}" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
 case "${SMOKEPING_DEBUG_VALUE}" in
     yes|true|1|on)
         echo " - SMOKEPING_DEBUG: yes [smokeping debugging enabled]"
+        export SMOKEPING_DEBUG=yes
         ;;
     no|false|0|off|'')
         echo " - SMOKEPING_DEBUG: no [smokeping debugging disabled]"
+        export SMOKEPING_DEBUG=no
         ;;
     *)
         echo " - SMOKEPING_DEBUG: invalid [${SMOKEPING_DEBUG_VALUE}] [container startup failed]" >&2
@@ -189,7 +199,17 @@ else
 	sed -i "s|__GIT_AUTOPULL_SCHEDULE__|${GIT_AUTOPULL_SCHEDULE}|" ${CRON_FILE}
 fi
 
-runsvdir /etc/service &
+#
+# Runit
+#
+
+# Restore the original output: the runit log services and the autopull job add their own prefixes.
+trap - EXIT
+exec 1>&3 2>&4 3>&- 4>&-
+
+# Only stderr is prefixed here: it carries the messages of runsvdir and runsv, while stdout is
+# inherited by the log services, which have already prefixed the service output.
+runsvdir /etc/service 2> >(exec /bin/sed -u 's/^/[runit] /') &
 RUNSVDIR_PID=$!
 
 RAWLOG_IMPORTER_PID=
@@ -197,7 +217,7 @@ if [ -n "${SMOKEPING_RAWLOG}" ]; then
     (
         /usr/bin/python3 /usr/local/bin/smokeping_rawlog_importer.py ||
             echo "WARNING: SmokePing rawlog history import failed; continuing with live samples."
-    ) &
+    ) > >(exec /bin/sed -u 's/^/[smokeping-rawlog-importer] /') 2>&1 &
     RAWLOG_IMPORTER_PID=$!
 fi
 
@@ -211,7 +231,7 @@ shutdown() {
     wait "$RUNSVDIR_PID" 2>/dev/null || true
     for service in /etc/service/*; do
         test -d "$service" || continue
-        sv -w 30 exit "$service" || true
+        sv -w 30 exit "$service" 2>&1 | /bin/sed -u 's/^/[init] /' || true
     done
     exit 0
 }

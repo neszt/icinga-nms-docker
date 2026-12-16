@@ -1,3 +1,17 @@
 #!/bin/sh
 
-exec /usr/bin/perl /usr/local/bin/smokeping-entrypoint
+exec 2>&1
+
+# SmokePing uses stdout for probe-process IPC. The log file must be /dev/stderr, because the
+# probe processes would write their log messages into the measurement data through /dev/stdout.
+set -- \
+	--config=/etc/smokeping/config \
+	--nodaemon \
+	--logfile=/dev/stderr
+
+# SMOKEPING_DEBUG is normalized to yes or no by run.sh.
+if [ "${SMOKEPING_DEBUG}" = "yes" ]; then
+	set -- "$@" --debug-daemon
+fi
+
+exec /usr/bin/perl /usr/sbin/smokeping "$@"

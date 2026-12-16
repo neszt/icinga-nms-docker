@@ -79,6 +79,24 @@ On the first startup after enabling rawlog, existing CSV history is converted to
 
 If a deployment used an earlier rawlog image, its Prometheus volume can contain invalid backfill blocks with millisecond timestamps. Stop the container, move `./data/var/lib/prometheus` to a backup, create a new empty directory, and start the container again; the SmokePing CSV volume is independent and is preserved. The corrected importer will rebuild the older history and leave the latest three hours for live scraping.
 
+### Container logging
+
+Every line in the container log starts with the name of the component that wrote it, so the output of a single component can be filtered:
+
+```bash
+docker compose logs -f icinga-nms | grep '\[grafana\]'
+```
+
+| Prefix | Source |
+| --- | --- |
+| `[init]` | container startup (`run.sh`, including the configuration generation) and shutdown |
+| `[cron]`, `[fcgi-smokeping]`, `[fcgiwrap]`, `[grafana]`, `[icinga]`, `[munin-node]`, `[nginx]`, `[php-fpm]`, `[prometheus]`, `[smokeping]`, `[smokeping-rawlog-exporter]` | the runit service with the same name, including its stop message |
+| `[smokeping-rawlog-importer]` | the SmokePing rawlog history import at startup |
+| `[autopull]` | the scheduled git autopull job |
+| `[runit]` | the runit supervisor itself (`runsvdir`, `runsv`), for example when a service cannot be started |
+
+Every runit service has a `log/run` script that adds the prefix, and its `run` script redirects stderr into the same log pipe, so the service messages appear on Docker stdout. When adding a new runit service, add a matching `log/run` script and `exec 2>&1` to its `run` script. The `log/run` script must be executable, otherwise nothing reads the log pipe and the service blocks once the pipe is full.
+
 ### SmokePing logging
 
 SmokePing output is written to Docker stdout with the `[smokeping]` prefix, so it can be filtered from the container log:
@@ -87,7 +105,7 @@ SmokePing output is written to Docker stdout with the `[smokeping]` prefix, so i
 docker compose logs -f icinga-nms | grep '\[smokeping\]'
 ```
 
-The internal SmokePing log is deliberately sent through stderr because SmokePing uses stdout between probe processes for measurement data.
+The internal SmokePing log is deliberately sent through stderr (`--logfile=/dev/stderr`) because SmokePing uses stdout between probe processes for measurement data. The `exec 2>&1` in its `run` script does not change this: it only joins the two streams of the main process, while the probe processes have their own stdout pipe.
 
 `SMOKEPING_DEBUG` controls SmokePing's `--debug-daemon` mode. It accepts `yes`/`no`, `true`/`false`, `1`/`0`, and `on`/`off`; it defaults to `yes` to preserve the existing logging level. The interpreted values are printed during container startup. Debug mode includes probe commands, returned measurements, and the complete RRD update arguments. Set it to `no` when the normal error log is sufficient.
 
