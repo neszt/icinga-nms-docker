@@ -67,6 +67,21 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
 	rm -rf /var/lib/apt/lists/* && \
 	# Clean doc and manpages
 	rm -rf /usr/share/doc /usr/share/man && \
+	# Clean message translations, no locale is generated in the image
+	find /usr/share/locale -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} + && \
+	# Clean raw timezone sources of the prometheus web console dependency, only the bundled .js files are used
+	rm -rf /usr/share/javascript/moment-timezone/data && \
+	# Clean the bundled plugin copy made by the grafana postinst, grafana loads them from its homepath
+	rm -rf /var/lib/grafana/plugins-bundled && \
+	# Clean unused grafana datasources, only prometheus is provisioned (keep in sync with disable_plugins in grafana.ini)
+	for plugin in cloudwatch elasticsearch grafana-azure-monitor-datasource grafana-postgresql-datasource grafana-pyroscope-datasource influxdb jaeger loki mssql mysql opentsdb stackdriver tempo zipkin; do \
+		rm -rf "/usr/share/grafana/data/plugins-bundled/${plugin}" || exit 1; \
+	done && \
+	# Clean grafana docs and source maps, but keep the maps of the plugins: they are listed in the signed plugin manifests
+	rm -rf /usr/share/grafana/docs && \
+	find /usr/share/grafana/public -type f -name '*.map' -delete && \
+	# Remove debug info from the grafana binary
+	strip /usr/share/grafana/bin/grafana && \
 	# COPY content / fix, see: https://github.com/docker/buildx/issues/150
 	rm -rf /etc/service
 
