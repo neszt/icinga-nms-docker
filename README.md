@@ -36,6 +36,8 @@ when using those features.
 
 ### Available Multi-Arch Images
 
+The images are built for 64-bit systems only: `linux/amd64` and `linux/arm64`.
+
 [CI/CD](https://github.com/neszt/icinga-nms-docker/actions) will automatically build, test and push new images to container registries. Currently, the following registries are supported:
 
 - [DockerHub](https://hub.docker.com/r/neszt/icinga-nms-docker)

@@ -5,6 +5,7 @@
 - Running containers can be checked in the WSL environment.
 - Files must use Unix line endings (`LF`).
 - All code and comments must be written in English.
+- Only 64-bit systems are supported: `linux/amd64` and `linux/arm64`. Do not add support or workarounds for 32-bit platforms such as `linux/arm/v7`.
 - At the end of every development task, commit only after the maintainer has reviewed the diff and approved it.
 - Never push or create tags: `git push` and `git tag` are done by the maintainer only.
 
