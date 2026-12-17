@@ -18,6 +18,9 @@ $ git clone https://github.com/neszt/icinga-nms-docker.git
 ```
 
 ### docker-compose
+
+Docker Compose 1.28.0 or newer is required, even if Icinga 2 is disabled. The `docker-compose` package of Debian 11 (1.25.0) is too old, it fails with `Unsupported config option ... 'profiles'`.
+
 ```bash
 $ cd deploy/docker-compose
 $ mkdir data
@@ -80,7 +83,7 @@ ICINGA2_ENABLED=yes          # run Icinga 2 too, default: no
 ICINGA_ALERT_SOURCE=icinga1  # which version sends the alerts: icinga1, icinga2 or none, default: icinga1
 ```
 
-Apply the changes with `./start.sh`. The backend containers are started only if `.env` contains the `COMPOSE_PROFILES` line of `.env.sample`, so add it to an already existing `.env`. Docker Compose v2 is required.
+Apply the changes with `./start.sh`. The backend containers are started only if `.env` contains the `COMPOSE_PROFILES` line of `.env.sample`, so add it to an already existing `.env`.
 
 To switch Icinga 2 off, run `docker compose down` before setting `ICINGA2_ENABLED=no`. Otherwise Compose does not stop the backend containers, they keep running unused.
 
