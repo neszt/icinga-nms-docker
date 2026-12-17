@@ -140,6 +140,37 @@ if [ "$ICINGA2_ACTIVE" = yes ]; then
     # contains the dashboards of the users too.
     mkdir -p "$ICINGAWEB2_DIR/modules/icingadb" "$ICINGAWEB2_DIR/enabledModules"
     ln -sfn /usr/share/icingaweb2/modules/icingadb "$ICINGAWEB2_DIR/enabledModules/icingadb"
+
+    # The Status Map module is not part of the image because of its license (GPLv2 only), it is
+    # downloaded on the request of the user. A failed download must not stop the monitoring.
+    STATUSMAP_DIR=/usr/share/icingaweb2/modules/statusmap
+    STATUSMAP_ACTIVE=no
+    case "${ICINGA2_STATUSMAP_ENABLED-no}" in
+        yes|true|1|on)
+            if [ ! -d "$STATUSMAP_DIR" ]; then
+                echo "Downloading the Status Map module, version ${ICINGAWEB2_STATUSMAP_VERSION} .."
+                STATUSMAP_TMP=$(mktemp -d)
+                git init -q "$STATUSMAP_TMP/statusmap" &&
+                    GIT_TERMINAL_PROMPT=0 timeout 30 git -C "$STATUSMAP_TMP/statusmap" fetch -q --depth 1 "$ICINGAWEB2_STATUSMAP_URL" "$ICINGAWEB2_STATUSMAP_VERSION" &&
+                    git -C "$STATUSMAP_TMP/statusmap" checkout -q FETCH_HEAD &&
+                    mv "$STATUSMAP_TMP/statusmap" "$STATUSMAP_DIR"
+                rm -rf "$STATUSMAP_TMP"
+            fi
+            if [ -d "$STATUSMAP_DIR" ]; then
+                STATUSMAP_ACTIVE=yes
+            else
+                echo "WARNING: The Status Map module can not be downloaded, it is disabled until the next start."
+            fi
+            ;;
+        *)
+            echo "ICINGA2_STATUSMAP_ENABLED is [${ICINGA2_STATUSMAP_ENABLED-no}]. Status Map disabled."
+            ;;
+    esac
+    if [ "$STATUSMAP_ACTIVE" = yes ]; then
+        ln -sfn "$STATUSMAP_DIR" "$ICINGAWEB2_DIR/enabledModules/statusmap"
+    else
+        rm -f "$ICINGAWEB2_DIR/enabledModules/statusmap"
+    fi
     (
         umask 077
         cat > "$ICINGAWEB2_DIR/config.ini" <<EOF

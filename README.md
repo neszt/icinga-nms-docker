@@ -103,6 +103,18 @@ Things to know:
 * The hosts and services can not be edited on the Icinga Web 2 interface, only in `nag.xml`. Acknowledgements, downtimes, comments and the switched off notifications or checks are stored by Icinga 2 in `data/var/lib/icinga2`, so they are kept when the configuration is generated again or the container is recreated.
 * The other Icinga 2 data is stored in `data/etc/icingaweb2`, `data/var/lib/postgresql` and `data/var/lib/icinga2-redis`.
 
+#### Status Map
+
+The Status Map of Icinga 1 is available for Icinga 2 too, as the [icingaweb2-module-statusmap-classic](https://github.com/neszt/icingaweb2-module-statusmap-classic) module of Icinga Web 2. It is disabled by default:
+
+```bash
+ICINGA2_STATUSMAP_ENABLED=yes  # download and enable the Status Map module, default: no
+```
+
+The module is not part of the image, because it is licensed under the GPLv2 only, while Icinga Web 2 is licensed under the GPLv3. If it is enabled, the container downloads it from GitHub when it starts for the first time, and again after it is recreated (for example by `./start.sh`). The version is pinned in the `Dockerfile`. If the download fails, a warning is logged and the container starts without the module; the download is tried again at the next start.
+
+The map is in the `Overview` / `Status Map` menu item of Icinga Web 2. The parents of the hosts come from the nested `<host>` elements of `nag.xml`. The optional settings are described in the README of the module, the path of its configuration file on the host is `data/etc/icingaweb2/modules/statusmap/config.ini`.
+
 ### SmokePing rawlog
 
 Set `SMOKEPING_RAWLOG` to a non-empty value to enable daily raw measurement logs for the SmokePing targets generated from `nag.xml`. The default is disabled when the variable is omitted or empty.

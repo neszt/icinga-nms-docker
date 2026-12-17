@@ -93,6 +93,11 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
 	# COPY content / fix, see: https://github.com/docker/buildx/issues/150
 	rm -rf /etc/service
 
+# Icinga Web 2 module downloaded by run.sh if ICINGA2_STATUSMAP_ENABLED is set. Do not add it to the image: it is
+# GPLv2 only, while Icinga Web 2 is GPLv3. The version is a commit hash or a tag.
+ENV ICINGAWEB2_STATUSMAP_URL=https://github.com/neszt/icingaweb2-module-statusmap-classic.git
+ENV ICINGAWEB2_STATUSMAP_VERSION=535e32baf245b4f39df91c0745348a34a3d55f75
+
 COPY content /
 
 CMD ["/run.sh"]

@@ -632,7 +632,7 @@ sub gen_roles {#{{{
 	}
 	put("[nms-contacts]\n");
 	put("users = \"*\"\n");
-	put("permissions = \"module/icingadb\"\n");
+	put("permissions = \"module/icingadb,module/statusmap\"\n");
 	put("icingadb/filter/objects = \"host.vars.nms_contacts[*]=\$user.local_name\$\"\n");
 	# The command arguments can contain passwords
 	put("icingadb/denylist/variables = \"ARG*\"\n");
