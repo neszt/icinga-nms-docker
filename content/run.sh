@@ -60,12 +60,13 @@ case "${ICINGA2_ENABLED-no}" in
         ;;
 esac
 
-# Only one of the two versions sends alerts
+# At most one of the two versions sends alerts
 case "${ICINGA_ALERT_SOURCE:-icinga1}" in
     icinga1) ALERT_SOURCE=icinga1 ;;
     icinga2) ALERT_SOURCE=icinga2 ;;
+    none) ALERT_SOURCE=none ;;
     *)
-        echo "ICINGA_ALERT_SOURCE: invalid [${ICINGA_ALERT_SOURCE}], use icinga1 or icinga2 [container startup failed]" >&2
+        echo "ICINGA_ALERT_SOURCE: invalid [${ICINGA_ALERT_SOURCE}], use icinga1, icinga2 or none [container startup failed]" >&2
         exit 64
         ;;
 esac

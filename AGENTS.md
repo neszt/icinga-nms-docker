@@ -107,7 +107,7 @@ Notes:
 
 - Icinga Web 2 is at `http://localhost:9990/icinga2/`, with the same `admin` / `admin` account.
 - The generated configuration is `/etc/icinga2/nms/objects.conf` in the container.
-- To test the alerts of Icinga 2, set `ICINGA_ALERT_SOURCE=icinga2` in `.env` and run `docker compose up -d`. Only the selected version may send alerts.
+- To test the alerts of Icinga 2, set `ICINGA_ALERT_SOURCE=icinga2` in `.env` and run `docker compose up -d`. Only the selected version may send alerts, and neither of them with `none`.
 - A check result can be sent to Icinga 2 without waiting for the next check. A problem is reported after `retries` consecutive bad results:
 
   ```bash

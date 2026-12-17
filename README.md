@@ -77,7 +77,7 @@ Icinga 2 can run next to Icinga 1, so it can be tried in a production deployment
 
 ```bash
 ICINGA2_ENABLED=yes          # run Icinga 2 too, default: no
-ICINGA_ALERT_SOURCE=icinga1  # which version sends the alerts: icinga1 or icinga2, default: icinga1
+ICINGA_ALERT_SOURCE=icinga1  # which version sends the alerts: icinga1, icinga2 or none, default: icinga1
 ```
 
 Apply the changes with `./start.sh`. The backend containers are started only if `.env` contains the `COMPOSE_PROFILES` line of `.env.sample`, so add it to an already existing `.env`. Docker Compose v2 is required.
@@ -97,7 +97,8 @@ The Icinga 2 configuration is generated from `nag.xml` together with the others.
 Things to know:
 
 * Both versions execute every check, so the monitored hosts get twice as many checks.
-* Only the version selected by `ICINGA_ALERT_SOURCE` sends alerts. If it is `icinga2` but Icinga 2 is disabled, Icinga 1 sends the alerts and a warning is logged. An invalid value stops the container startup.
+* Only the version selected by `ICINGA_ALERT_SOURCE` sends alerts. With `none` neither of them does, which is useful in test environments; it works without Icinga 2 too. If it is `icinga2` but Icinga 2 is disabled, Icinga 1 sends the alerts and a warning is logged. An invalid value stops the container startup.
+* If somebody enables the notifications of Icinga 1 on its web interface (Process Info), it sends alerts until the next container start, regardless of `ICINGA_ALERT_SOURCE`. Icinga 2 can not be enabled this way.
 * Acknowledgements, downtimes and comments are not synchronized between the two versions. Set them again before switching the alert source, because after switching to Icinga 2 it sends alerts for the already existing, unacknowledged problems too.
 * The hosts and services can not be edited on the Icinga Web 2 interface, only in `nag.xml`. Acknowledgements, downtimes, comments and the switched off notifications or checks are stored by Icinga 2 in `data/var/lib/icinga2`, so they are kept when the configuration is generated again or the container is recreated.
 * The other Icinga 2 data is stored in `data/etc/icingaweb2`, `data/var/lib/postgresql` and `data/var/lib/icinga2-redis`.
