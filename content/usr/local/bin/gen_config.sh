@@ -63,6 +63,12 @@ cp /config/icinga_plugins_config/* /etc/nagios-plugins/config/ 2>/dev/null || tr
 cp /config/icinga.conf.d/* /etc/icinga/objects/ 2>/dev/null || true
 
 #
+# Icinga 2, uses the Icinga 1 command and timeperiod files copied above
+#
+
+/usr/local/bin/gen_icinga2.sh || echo "WARNING: Icinga 2 config generation failed."
+
+#
 # Smokeping
 #
 

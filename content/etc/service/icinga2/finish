@@ -1,0 +1,3 @@
+#!/bin/sh
+
+echo "Icinga 2 service stopped at $(date)"

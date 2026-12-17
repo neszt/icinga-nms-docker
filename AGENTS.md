@@ -59,7 +59,9 @@ The instance lives outside the repository, because the container writes root-own
    curl -s -o /dev/null -w '%{http_code}\n' -u admin:admin 'http://localhost:9990/cgi-bin/icinga/status.cgi?host=all'
    ```
 
-5. Remove it. The data is owned by root, so it is deleted from a container:
+5. If the change affects Icinga 2, test it too, see [Testing with Icinga 2](#testing-with-icinga-2).
+
+6. Remove it. The data is owned by root, so it is deleted from a container:
 
    ```bash
    docker compose down
@@ -72,4 +74,44 @@ Notes:
 - The web interface is at `http://localhost:9990`. The sample `htpasswd.users` defines the `admin` / `admin` account, which can be used for testing without asking.
 - The sample host is the container itself, so `CRITICAL` or `UNKNOWN` check results are expected for services that do not run in it (`ssh`, `ntp`, `node_exporter`).
 - Repeat steps 1 and 3 after changing the image content. After editing only `data/config/nag.xml`, run `docker compose exec -T icinga-nms gen_config.sh`.
-- Email notifications use the local `exim4` of the image, which delivers only to local mailboxes. Use `root@localhost` as the `epager` address to test them; the mails arrive in `/var/mail/mail` in the container.
+- Email notifications use the local `exim4` of the image, which delivers only to local mailboxes. Use `root@localhost` as the `epager` address to test them; the mails arrive in `/var/mail/mail` in the container. To empty the mailbox, delete the file. Do not truncate it: if root creates the file, `exim4` refuses to deliver to it.
+
+### Testing with Icinga 2
+
+Icinga 2 is disabled by default, so steps 1-4 test only Icinga 1. Continue with the same instance:
+
+1. Enable Icinga 2 and start the instance again. `COMPOSE_PROFILES` starts the backend containers (PostgreSQL, Redis, Icinga DB):
+
+   ```bash
+   cat >> .env <<'EOF'
+   ICINGA2_ENABLED=yes
+   COMPOSE_PROFILES=icinga2-yes
+   ICINGA_ALERT_SOURCE=icinga1
+   EOF
+   docker compose up -d
+   timeout 180 sh -c 'until curl -sf -u admin:admin "http://localhost:9990/icinga2/icingadb/hosts?format=json" | grep -q localhost; do sleep 2; done'
+   ```
+
+2. Check it. The validation must end with `Finished validating the configuration file(s).`, four containers must be running, and the last command must list the services of the sample host (state `99` means that the first check has not run yet):
+
+   ```bash
+   docker compose exec -T icinga-nms icinga2 daemon -C | grep -E 'critical|warning|Finished'
+   docker compose ps
+   docker compose logs --no-log-prefix | grep -E '\[(icinga2|icingaweb2-db-init)\]|Alert source'
+   curl -s -u admin:admin 'http://localhost:9990/icinga2/icingadb/services?format=json' | python3 -c 'import json, sys; [print(s["name"], s["state"]["soft_state"]) for s in json.load(sys.stdin)]'
+   ```
+
+3. Repeat the checks of step 4 above, Icinga 1 must work as before.
+
+Notes:
+
+- Icinga Web 2 is at `http://localhost:9990/icinga2/`, with the same `admin` / `admin` account.
+- The generated configuration is `/etc/icinga2/nms/objects.conf` in the container.
+- To test the alerts of Icinga 2, set `ICINGA_ALERT_SOURCE=icinga2` in `.env` and run `docker compose up -d`. Only the selected version may send alerts.
+- A check result can be sent to Icinga 2 without waiting for the next check. A problem is reported after `retries` consecutive bad results:
+
+  ```bash
+  docker compose exec -T icinga-nms sh -c 'curl -sk -u "icingaweb2:$(cat /var/lib/icinga2/nms-api-password)" -H "Accept: application/json" -X POST https://localhost:5665/v1/actions/process-check-result -d "{\"type\":\"Service\",\"service\":\"localhost!munin\",\"exit_status\":2,\"plugin_output\":\"test\"}"'
+  ```
+
+- After a few quick state changes the service is flapping and no alert is sent, this is not an error. Switch off the flap detection of the service on the web interface before such tests.

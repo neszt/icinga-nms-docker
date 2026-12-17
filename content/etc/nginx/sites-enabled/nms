@@ -55,6 +55,40 @@ server {
 		fastcgi_param REMOTE_USER $remote_user;
 	}
 
+	location = /icinga2 {
+		if (-f /var/run/nms-services/icinga2.disabled) {
+			return 302 /service-disabled.html?service=Icinga2;
+		}
+		return 301 /icinga2/;
+	}
+
+	location ^~ /icinga2/ {
+		if (-f /var/run/nms-services/icinga2.disabled) {
+			return 302 /service-disabled.html?service=Icinga2;
+		}
+		# Existing files are served directly, everything else by index.php. The prefix is removed with
+		# rewrite, because the fallback of try_files does not work together with alias.
+		root /usr/share/icingaweb2/public;
+		rewrite ^/icinga2/(.*)$ /$1 break;
+		try_files $uri /icinga2/index.php$is_args$args;
+		auth_basic "Icinga Access";
+		auth_basic_user_file /config/htpasswd.users;
+	}
+
+	location = /icinga2/index.php {
+		if (-f /var/run/nms-services/icinga2.disabled) {
+			return 302 /service-disabled.html?service=Icinga2;
+		}
+		include /etc/nginx/fastcgi_params;
+		fastcgi_param SCRIPT_FILENAME /usr/share/icingaweb2/public/index.php;
+		# Icinga Web 2 trusts this user, the Basic Auth below is the only authentication
+		fastcgi_param REMOTE_USER $remote_user;
+		fastcgi_pass unix:/run/php/icingaweb2.sock;
+		fastcgi_read_timeout 300s;
+		auth_basic "Icinga Access";
+		auth_basic_user_file /config/htpasswd.users;
+	}
+
 	location = /smokeping/ {
 		if (-f /var/run/nms-services/smokeping.disabled) {
 			return 302 /service-disabled.html?service=Smokeping;

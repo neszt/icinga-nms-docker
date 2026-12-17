@@ -1,0 +1,4 @@
+#!/bin/sh
+
+exec 2>&1
+exec /usr/sbin/icinga2 daemon -c /etc/icinga2/icinga2.conf

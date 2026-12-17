@@ -122,6 +122,7 @@ body {
 	<ul>
 		<li><a href="#nms" data-service="nms" aria-current="page">NMS</a></li>
 		<li><a href="/icinga/" data-service="icinga">Icinga</a></li>
+		<li><a href="/icinga2/" data-service="icinga2">Icinga2</a></li>
 		<li><a href="/smokeping/" data-service="smokeping">Smokeping</a></li>
 		<li><a href="/munin/" data-service="munin">Munin</a></li>
 		<li><a href="/grafana/" data-service="grafana">Grafana</a></li>

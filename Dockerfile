@@ -4,6 +4,9 @@ LABEL maintainer="Neszt Tibor <tibor@neszt.hu>"
 LABEL org.opencontainers.image.source https://github.com/neszt/icinga-nms-docker
 
 ENV ACEJS=v1.45.2
+ENV ICINGA2_VERSION=2.16.7
+ENV ICINGAWEB2_VERSION=2.14.1
+ENV ICINGADB_WEB_VERSION=1.5.2
 ENV CHECK_SSL_CERT_VERSION=v2.103.6
 ENV CHECK_RBL_VERSION=v1.8.1
 ENV CHECK_LIBRENMS_ALERTS_VERSION=1.0.1
@@ -24,6 +27,11 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
 	apt-get update && apt-get -y dist-upgrade && \
 	apt-get install -y --install-recommends vim telnet tcpdump less acl runit cron git nginx icinga nagios-nrpe-plugin curl smokeping munin fcgiwrap spawn-fcgi php-fpm make xalan xsltproc python3 python3-urllib3 python3-requests libxml2-utils libxml-simple-perl libjson-xs-perl libnet-openssh-perl libdbi-perl libdbd-pg-perl libfrontier-rpc-perl liburi-encode-perl libdata-uuid-perl libcapture-tiny-perl libdata-validate-domain-perl libdata-validate-ip-perl libnet-dns-perl libnet-ip-perl libmonitoring-plugin-perl libcpanel-json-xs-perl libswitch-perl bc freeipmi-tools nagios-plugins-contrib sipsak && \
 	apt-get install -y --no-install-recommends prometheus grafana && \
+	# icinga2 and its web interface, served by nginx and php-fpm
+	curl -fsSL https://packages.icinga.com/icinga.key | gpg --dearmor -o /etc/apt/keyrings/icinga.gpg && \
+	echo "deb [signed-by=/etc/apt/keyrings/icinga.gpg] https://packages.icinga.com/debian icinga-bookworm main" > /etc/apt/sources.list.d/icinga.list && \
+	apt-get update && \
+	apt-get install -y --no-install-recommends "icinga2-bin=${ICINGA2_VERSION}-*" "icinga2-common=${ICINGA2_VERSION}-*" "icingaweb2=${ICINGAWEB2_VERSION}-*" "icingaweb2-common=${ICINGAWEB2_VERSION}-*" "icingacli=${ICINGAWEB2_VERSION}-*" "php-icinga=${ICINGAWEB2_VERSION}-*" "icingadb-web=${ICINGADB_WEB_VERSION}-*" && \
 	mkdir -p /usr/local/share/grafana/dashboards && \
 	curl -fL --retry 3 "${GRAFANA_DASHBOARD_URL}" -o /usr/local/share/grafana/dashboards/linux-servers.json && \
 	curl -fL --retry 3 "${GRAFANA_NODE_EXPORTER_DASHBOARD_URL}" -o /usr/local/share/grafana/dashboards/node-exporter-full.json && \

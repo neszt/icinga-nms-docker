@@ -11,6 +11,9 @@ services:
       - NMS_URL=${NMS_URL-https://nms.yourdomain.tld}
       - ICINGA_EXTINFO=${ICINGA_EXTINFO-https://nms.yourdomain.tld/cgi-bin/icinga/extinfo.cgi}
       - ICINGA_FORCE_PING4=${ICINGA_FORCE_PING4-0}
+      - ICINGA2_ENABLED=${ICINGA2_ENABLED-no}
+      - ICINGA2_DB_PASSWORD=${ICINGA2_DB_PASSWORD:-icinga2}
+      - ICINGA_ALERT_SOURCE=${ICINGA_ALERT_SOURCE:-icinga1}
       - SMOKEPING_URL=${SMOKEPING_URL-https://nms.yourdomain.tld/smokeping/}
       - SMOKEPING_DEBUG=${SMOKEPING_DEBUG-yes}
       - SMOKEPING_RAWLOG=${SMOKEPING_RAWLOG-}
@@ -35,8 +38,63 @@ services:
       - ./data/var/lib/icinga:/var/lib/icinga
       - ./data/var/log/icinga:/var/log/icinga
       - ./data/var/cache/icinga:/var/cache/icinga
+      - ./data/var/lib/icinga2:/var/lib/icinga2
+      - ./data/etc/icingaweb2:/etc/icingaweb2
       - ./data/var/lib/smokeping:/var/lib/smokeping
       - ./data/var/lib/munin:/var/lib/munin
       - ./data/var/lib/prometheus:/var/lib/prometheus
       - ./data/var/lib/grafana:/var/lib/grafana
       - ./data/var/log/grafana:/var/log/grafana
+
+  #
+  # Backend services of Icinga 2. They are started only if ICINGA2_ENABLED is yes, true, 1 or on,
+  # see COMPOSE_PROFILES in .env.sample. None of them is published on the host.
+  #
+
+  icinga2-db:
+    restart: always
+    image: postgres:19
+    profiles: ["icinga2-${ICINGA2_ENABLED:-no}"]
+    environment:
+      - POSTGRES_DB=icingadb
+      - POSTGRES_USER=icinga2
+      - POSTGRES_PASSWORD=${ICINGA2_DB_PASSWORD:-icinga2}
+    volumes:
+      - ./data/var/lib/postgresql:/var/lib/postgresql
+    healthcheck:
+      # TCP is not available while the data directory is being initialized
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "icinga2", "-d", "icingadb"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  icinga2-redis:
+    restart: always
+    image: redis:8.12-alpine
+    profiles: ["icinga2-${ICINGA2_ENABLED:-no}"]
+    volumes:
+      - ./data/var/lib/icinga2-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  icingadb:
+    restart: always
+    image: icinga/icingadb:1.6.0
+    profiles: ["icinga2-${ICINGA2_ENABLED:-no}"]
+    depends_on:
+      icinga2-db:
+        condition: service_healthy
+      icinga2-redis:
+        condition: service_healthy
+    environment:
+      - ICINGADB_REDIS_HOST=icinga2-redis
+      - ICINGADB_REDIS_PORT=6379
+      - ICINGADB_DATABASE_TYPE=pgsql
+      - ICINGADB_DATABASE_HOST=icinga2-db
+      - ICINGADB_DATABASE_PORT=5432
+      - ICINGADB_DATABASE_DATABASE=icingadb
+      - ICINGADB_DATABASE_USER=icinga2
+      - ICINGADB_DATABASE_PASSWORD=${ICINGA2_DB_PASSWORD:-icinga2}

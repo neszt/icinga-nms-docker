@@ -45,6 +45,7 @@ def parse():
     parser.add_argument('--servicestate', help='Service State')
     parser.add_argument('--serviceoutput', help='Service Output')
     parser.add_argument('--cgiurl', help='Link to extinfo.cgi on your Nagios instance')
+    parser.add_argument('--icingaweburl', help='Base URL of Icinga Web 2, used instead of --cgiurl')
     parser.add_argument('--version', action='version',
                         version='% (prog)s {version}'.format(version=VERSION))
     parser.add_argument('--serviceackcomment', help='service ack comment')
@@ -71,6 +72,15 @@ def emoji(notificationtype):
     }.get(notificationtype, "")
 
 
+def icingaweb_link(args):
+    host = quote(args.hostalias, safe='')
+    if args.servicestate is not None:
+        path = "service?name={}&host.name={}".format(quote(args.servicedesc, safe=''), host)
+    else:
+        path = "host?name={}".format(host)
+    return " [View :link:]({}/icingadb/{})".format(args.icingaweburl, path)
+
+
 def text(args):
     template_host = "__{notificationtype}__ {hostalias} is {hoststate}\n{hostoutput}" # noqa
     template_service = "__{notificationtype}__ {hostalias} at {hostaddress}/{servicedesc} is {servicestate}\n{serviceoutput}" # noqa
@@ -83,7 +93,9 @@ def text(args):
         template_cgiurl = " [View :link:]({cgiurl}?type=2&host={hostalias}&service={servicedesc})"
     template = template_service if args.servicestate else template_host
     text = emoji(args.notificationtype) + template.format(**vars(args))
-    if args.cgiurl is not None:
+    if args.icingaweburl is not None:
+        text = text + icingaweb_link(args)
+    elif args.cgiurl is not None:
         text = text + template_cgiurl.format(**vars(args))
 
     return encode_special_characters(text)

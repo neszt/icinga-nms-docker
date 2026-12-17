@@ -5,7 +5,7 @@ This is Icinga dockerized with smokeping, munin, Prometheus, and Grafana. All co
 ## FEATURES
 
  * notepad like web editor for configuration with xml syntax highlighting
- * nag.xml -> generate all configuration automatically (icinga, smokeping, munin, Prometheus, Grafana)
+ * nag.xml -> generate all configuration automatically (icinga, icinga2, smokeping, munin, Prometheus, Grafana)
  * many icinga plugins already added
  * custom smokeping config allowed
  * custom icinga plugins allowed
@@ -71,6 +71,37 @@ To keep the image small, the bundled Grafana datasource plugins other than Prome
 
 Prometheus is available for authenticated manual queries at `${NMS_URL}/prometheus/`, for example `${NMS_URL}/prometheus/api/v1/query?query=up`. The endpoint is proxied to the local Prometheus listener and is protected by the same Basic Auth file.
 
+### Icinga 2 (in parallel with Icinga 1)
+
+Icinga 2 can run next to Icinga 1, so it can be tried in a production deployment while Icinga 1 keeps working as before. It is disabled by default:
+
+```bash
+ICINGA2_ENABLED=yes          # run Icinga 2 too, default: no
+ICINGA_ALERT_SOURCE=icinga1  # which version sends the alerts: icinga1 or icinga2, default: icinga1
+```
+
+Apply the changes with `./start.sh`. The backend containers are started only if `.env` contains the `COMPOSE_PROFILES` line of `.env.sample`, so add it to an already existing `.env`. Docker Compose v2 is required.
+
+To switch Icinga 2 off, run `docker compose down` before setting `ICINGA2_ENABLED=no`. Otherwise Compose does not stop the backend containers, they keep running unused.
+
+| Component | Where it runs |
+| --- | --- |
+| Icinga 2 daemon | in the NMS container as a runit service, so it uses the same plugins, SSH keys and `/etc/hosts` as Icinga 1 |
+| Icinga Web 2 | in the NMS container, served by the same nginx and php-fpm as the other web interfaces |
+| Icinga DB, PostgreSQL, Redis | in separate containers from the official images, without published ports |
+
+Icinga Web 2 is available at `${NMS_URL}/icinga2/` and in the menu as `Icinga2`. It uses the same `htpasswd.users` file, there is no second login. The members of the `a_icingaadmin` alertgroup are administrators, the other users can see only the hosts where they are contacts.
+
+The Icinga 2 configuration is generated from `nag.xml` together with the others. The commands and the time periods are converted from the Icinga 1 files, including the ones in `icinga_plugins_config/` and `icinga.conf.d/`; other object types in `icinga.conf.d/` are skipped with a warning. Native Icinga 2 configuration can be added to `icinga2.conf.d/*.conf`. The new configuration is validated before it is used: if it is invalid, the errors are written to the container log and Icinga 2 keeps running with the previous one.
+
+Things to know:
+
+* Both versions execute every check, so the monitored hosts get twice as many checks.
+* Only the version selected by `ICINGA_ALERT_SOURCE` sends alerts. If it is `icinga2` but Icinga 2 is disabled, Icinga 1 sends the alerts and a warning is logged. An invalid value stops the container startup.
+* Acknowledgements, downtimes and comments are not synchronized between the two versions. Set them again before switching the alert source, because after switching to Icinga 2 it sends alerts for the already existing, unacknowledged problems too.
+* The hosts and services can not be edited on the Icinga Web 2 interface, only in `nag.xml`. Acknowledgements, downtimes, comments and the switched off notifications or checks are stored by Icinga 2 in `data/var/lib/icinga2`, so they are kept when the configuration is generated again or the container is recreated.
+* The other Icinga 2 data is stored in `data/etc/icingaweb2`, `data/var/lib/postgresql` and `data/var/lib/icinga2-redis`.
+
 ### SmokePing rawlog
 
 Set `SMOKEPING_RAWLOG` to a non-empty value to enable daily raw measurement logs for the SmokePing targets generated from `nag.xml`. The default is disabled when the variable is omitted or empty.
@@ -94,7 +125,8 @@ docker compose logs -f icinga-nms | grep '\[grafana\]'
 | Prefix | Source |
 | --- | --- |
 | `[init]` | container startup (`run.sh`, including the configuration generation) and shutdown |
-| `[cron]`, `[fcgi-smokeping]`, `[fcgiwrap]`, `[grafana]`, `[icinga]`, `[munin-node]`, `[nginx]`, `[php-fpm]`, `[prometheus]`, `[smokeping]`, `[smokeping-rawlog-exporter]` | the runit service with the same name, including its stop message |
+| `[cron]`, `[fcgi-smokeping]`, `[fcgiwrap]`, `[grafana]`, `[icinga]`, `[icinga2]`, `[munin-node]`, `[nginx]`, `[php-fpm]`, `[prometheus]`, `[smokeping]`, `[smokeping-rawlog-exporter]` | the runit service with the same name, including its stop message |
+| `[icingaweb2-db-init]` | creation of the Icinga Web 2 database at startup |
 | `[smokeping-rawlog-importer]` | the SmokePing rawlog history import at startup |
 | `[autopull]` | the scheduled git autopull job |
 | `[runit]` | the runit supervisor itself (`runsvdir`, `runsv`), for example when a service cannot be started |
@@ -148,6 +180,7 @@ htpasswd -D htpasswd.users [username]
 * hosts
 * htpasswd.users
 * icinga.conf.d/
+* icinga2.conf.d/
 * icinga\_plugins/
 * icinga\_plugins\_config/
 * smokeping.conf.d/
@@ -177,6 +210,6 @@ Just add your user to a\_icingaadmin alertgroup.
 ## TODO
 * online demo
 * screenshots
-* upgrade to icinga2
+* remove icinga1 after the transition to icinga2
 * upgrade to munin3
 * host config backup
