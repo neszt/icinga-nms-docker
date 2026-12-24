@@ -36,7 +36,7 @@ mkdir -p /var/lib/icinga/spool/checkresults && chown -R nagios: /var/lib/icinga
 mkdir -p /var/log/icinga/archives && chown nagios:adm /var/log/icinga/archives
 
 cp -a /config/icinga_plugins/* /usr/local/sbin/ >/dev/null 2>/dev/null || true
-sed -i "s,__ICINGA_EXTINFO__,$ICINGA_EXTINFO,g" /etc/nagios-plugins/config/mattermost.cfg
+sed -i "s,__ICINGA_EXTINFO__,$ICINGA_EXTINFO,g" /etc/nagios-plugins/config/nms_mattermost.cfg
 
 if [ -z "${ICINGA_EXTINFO}" ]; then
     echo "ICINGA_EXTINFO is empty. Icinga disabled."

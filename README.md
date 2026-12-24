@@ -52,12 +52,18 @@ The images are built for 64-bit systems only: `linux/amd64` and `linux/arm64`.
 * just edit nag.xml (on server side or at NMS\_URL)
 * hosts with an IP address in nag.xml are also added to the container's /etc/hosts
 
+### Commands
+
+The Debian packages of the image install a lot of commands in `/etc/nagios-plugins/config/`, for example `check_ssh` or `check_http`. The commands of this repository have the `nms_` prefix and are in the `nms_*.cfg` files of the same directory, so they can not conflict with the packaged ones. Icinga 1 does not start if a command name is defined twice, so use another prefix for the commands in `icinga_plugins_config/`.
+
+The commands of this repository had no prefix earlier. The old names in `nag.xml` are renamed automatically when the configuration is generated, for example at container start, and the original file is kept as `nag.xml.before-nms-prefix`. This is temporary and will be removed. The files in `icinga.conf.d/` and `icinga_plugins_config/` are not modified, but the old names in them are written to the container log. `snmp_users` and the other packaged commands keep their names. The `_custom` postfix was removed: `check_snmp_uptime_custom` is now `nms_check_snmp_uptime`.
+
 ### SSH check with key-only login
 
-`check_ssh_only_key` runs `check_ssh`, and is also `CRITICAL` if the server offers password login (`password` or `keyboard-interactive`). Use it instead of `check_ssh`, or `check_ssh_only_key_port!2222` instead of `check_ssh_port!2222`:
+`nms_check_ssh_only_key` runs `check_ssh`, and is also `CRITICAL` if the server offers password login (`password` or `keyboard-interactive`). Use it instead of `check_ssh`, or `nms_check_ssh_only_key_port!2222` instead of `check_ssh_port!2222`:
 
 ```xml
-<service name="ssh" command="check_ssh_only_key" desc="ssh service" unknown="no"/>
+<service name="ssh" command="nms_check_ssh_only_key" desc="ssh service" unknown="no"/>
 ```
 
 No password or key is sent, the server is only asked for the accepted login methods of the `root` user. The state is `UNKNOWN` if they cannot be read. The user can be changed with the `-u` option of `check_ssh_only_key.pl` in a custom command.
@@ -69,7 +75,7 @@ MikroTik RouterOS older than 7.23 offers password login even if it is disabled, 
 Add a service named `prometheus`, `node_exporter`, or `exporter` to a host or host template. The first numeric argument in its command is used as the exporter port; without one, port `9100` is used.
 
 ```xml
-<service name="node_exporter" command="check_prometheus!9100" unknown="no"/>
+<service name="node_exporter" command="nms_check_prometheus!9100" unknown="no"/>
 ```
 
 The container runs a local Prometheus instance, scrapes the matching `/metrics` endpoints every 15 seconds, and provisions one Grafana Prometheus datasource and two dashboards for every matching host. It also provisions a generated `Node Exporter Full - Fleet` dashboard that repeats the original panels for all selected instances and uses a shared Prometheus datasource. The per-host dashboards are organized into the `NMSv1` and `NMS - Node Exporter Full` Grafana folders; the Fleet dashboard is in `NMS - Node Exporter Fleet`. The existing dashboard is named `NMSv1`; the [Node Exporter Full](https://grafana.com/grafana/dashboards/1860-node-exporter-full/) dashboard is also available and is used as the default Grafana home dashboard. Generated dashboard UIDs use a 24-character host hash and must remain within Grafana's 40-character UID limit; the generator validates this automatically. The default retention is 30 days and can be changed with `PROMETHEUS_RETENTION_TIME` using Prometheus duration units such as `30d` or `1y`. The dashboards are downloaded during the image build from [Grafana dashboard 24467](https://grafana.com/api/dashboards/24467/revisions/1/download) and [Grafana dashboard 1860](https://grafana.com/api/dashboards/1860/revisions/46/download).

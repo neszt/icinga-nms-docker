@@ -47,20 +47,20 @@ sub gen_contacts {#{{{
 		put(" service_notification_options c,r,w,u\n");
 		put(" host_notification_options d,r\n");
 		if ( $e->{alert} eq 'no' ) {
-			put(" service_notification_commands nop\n");
-			put(" host_notification_commands nop\n");
+			put(" service_notification_commands nms_nop\n");
+			put(" host_notification_commands nms_nop\n");
 			put(" email dummy\n");
 		} elsif ( $epager_type eq 'email' ) {
-			put(" service_notification_commands notify-by-email\n");
-			put(" host_notification_commands host-notify-by-email\n");
+			put(" service_notification_commands nms_notify-by-email\n");
+			put(" host_notification_commands nms_host-notify-by-email\n");
 			put(" email $epager\n");
 		} elsif ( $epager_type eq 'mattermost' ) {
-			put(" service_notification_commands notify-by-mattermost\n");
-			put(" host_notification_commands host-notify-by-mattermost\n");
+			put(" service_notification_commands nms_notify-by-mattermost\n");
+			put(" host_notification_commands nms_host-notify-by-mattermost\n");
 			put(" pager $epager\n");
 		} elsif ( $epager_type eq 'phone_number' ) {
-			put(" service_notification_commands notify-by-sms\n");
-			put(" host_notification_commands host-notify-by-sms\n");
+			put(" service_notification_commands nms_notify-by-sms\n");
+			put(" host_notification_commands nms_host-notify-by-sms\n");
 			put(" pager $epager\n");
 		}
 		put(" }\n");
@@ -142,7 +142,7 @@ sub gen_httpservices {#{{{
 			put(" use generic-service\n");
 			put(" host_name $hostname\n");
 			put(" service_description http_${domain}_${uri}\n");
-			put(" check_command check_http_service!$http_port!$domain!$uri\n");
+			put(" check_command nms_check_http_service!$http_port!$domain!$uri\n");
 			put(" _company $parent_company\n");
 			put("}\n");
 			put(" \n"); # REMOVE WHEN DONE
@@ -153,7 +153,7 @@ sub gen_httpservices {#{{{
 			put(" use generic-service\n");
 			put(" host_name $hostname\n");
 			put(" service_description https_${domain}_${uri}\n");
-			put(" check_command check_https_service!$https_port!$domain!$uri\n");
+			put(" check_command nms_check_https_service!$https_port!$domain!$uri\n");
 			put(" _company $parent_company\n");
 			put("}\n");
 			put("\n"); # REMOVE WHEN DONE
@@ -164,7 +164,7 @@ sub gen_httpservices {#{{{
 		put(" use generic-service\n");
 		put(" host_name $hostname\n");
 		put(" service_description https_ssl_cert_$domain\n");
-		put(" check_command check_ssl_cert_sni_14d!$domain!$https_port\n");
+		put(" check_command nms_check_ssl_cert_sni_14d!$domain!$https_port\n");
 		put(" _company $parent_company\n");
 		put("}\n");
 		put(" \n"); # REMOVE WHEN DONE

@@ -15,9 +15,9 @@
   <type id="DOCKER"/>
   <hosttemplate id="commonServer">
     <service name="ssh" command="check_ssh" desc="ssh service" unknown="no"/>
-    <service name="ntp" command="check_ntp_nrpe" warnings="no" unknown="no"/>
-    <service name="munin" command="check_munin" check_period="workhours" unknown="no"/>
-    <service name="node_exporter" command="check_prometheus" unknown="no"/>
+    <service name="ntp" command="nms_check_ntp_nrpe" warnings="no" unknown="no"/>
+    <service name="munin" command="nms_check_munin" check_period="workhours" unknown="no"/>
+    <service name="node_exporter" command="nms_check_prometheus" unknown="no"/>
   </hosttemplate>
   <hosttemplate id="dockerWeb">
     <service name="https" command="check_https" desc="web ssl service" unknown="no"/>

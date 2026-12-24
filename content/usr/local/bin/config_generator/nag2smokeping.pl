@@ -91,12 +91,12 @@ sub main {#{{{
 			menu_postfix => 'SSH',
 			arg1 => 'port',
 		},
-		'check_ssh_only_key' => {
+		'nms_check_ssh_only_key' => {
 			probe => 'SSH',
 			probe_postfix => 'ssh',
 			menu_postfix => 'SSH',
 		},
-		'check_ssh_only_key_port' => {
+		'nms_check_ssh_only_key_port' => {
 			probe => 'SSH',
 			probe_postfix => 'ssh',
 			menu_postfix => 'SSH',
@@ -117,7 +117,7 @@ sub main {#{{{
 			probe_postfix => 'dns',
 			menu_postfix => 'DNS',
 		},
-		'check_sip' => {
+		'nms_check_sip' => {
 			probe => 'SipSak',
 			probe_postfix => 'sip',
 			menu_postfix => 'SIP',
@@ -164,7 +164,7 @@ sub main {#{{{
 					$probe_postfix .= $args[0];
 					$menu_postfix .= " ($args[0])";
 				}
-				# more commands can use the same target, for example check_ssh and check_ssh_only_key
+				# more commands can use the same target, for example check_ssh and nms_check_ssh_only_key
 				next if $targets->{$probe_postfix}++;
 				print "+++ $host_az-$probe_postfix\n";
 				print "probe = $probe_service\n";

@@ -18,6 +18,9 @@ OUTPUT=nagios_generated.cfg
 
 getfacl -p /config/${INPUT} > /tmp/permissions.facl
 
+# TEMPORARY, see the comment in the script
+/usr/local/bin/migrate_command_names.pl || echo "WARNING: The commands in ${INPUT} can not be renamed."
+
 cd config_generator
 cp /config/${INPUT} .
 ./nagconf.pl < ${INPUT} > ${OUTPUT}.tmp

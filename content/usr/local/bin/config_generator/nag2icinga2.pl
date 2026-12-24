@@ -84,9 +84,9 @@ my $untrusted_macros = {
 
 # Same names as in nagconf.pl
 my $notification_types = {
-	mattermost => { host => 'host-notify-by-mattermost', service => 'notify-by-mattermost' },
-	sms => { host => 'host-notify-by-sms', service => 'notify-by-sms' },
-	email => { host => 'host-notify-by-email', service => 'notify-by-email' },
+	mattermost => { host => 'nms_host-notify-by-mattermost', service => 'nms_notify-by-mattermost' },
+	sms => { host => 'nms_host-notify-by-sms', service => 'nms_notify-by-sms' },
+	email => { host => 'nms_host-notify-by-email', service => 'nms_notify-by-email' },
 };
 
 sub put {#{{{
@@ -493,9 +493,9 @@ sub gen_httpservices {#{{{
 		my $domain = $e->{'domain'} // $hostname;
 		my $uri = $e->{'uri'} // '/';
 
-		gen_service($hostname, "http_${domain}_${uri}", "check_http_service!$http_port!$domain!$uri", $args) if $http_port;
-		gen_service($hostname, "https_${domain}_${uri}", "check_https_service!$https_port!$domain!$uri", $args) if $https_port;
-		gen_service($hostname, "https_ssl_cert_$domain", "check_ssl_cert_sni_14d!$domain!$https_port", $args);
+		gen_service($hostname, "http_${domain}_${uri}", "nms_check_http_service!$http_port!$domain!$uri", $args) if $http_port;
+		gen_service($hostname, "https_${domain}_${uri}", "nms_check_https_service!$https_port!$domain!$uri", $args) if $https_port;
+		gen_service($hostname, "https_ssl_cert_$domain", "nms_check_ssl_cert_sni_14d!$domain!$https_port", $args);
 	}
 }#}}}
 
@@ -527,7 +527,7 @@ sub gen_services {#{{{
 		push(@states, 'Unknown') if ( $e->{unknown} // 'yes' ) eq 'yes';
 		push(@states, 'Warning') if ( $e->{warnings} // 'yes' ) eq 'yes';
 
-		gen_service($hostname, $e->{name}, $e->{command} // 'nop', {
+		gen_service($hostname, $e->{name}, $e->{command} // 'nms_nop', {
 			hostgroup => $e->{hostgroup} || $parent_hostgroup,
 			check_interval => $e->{check_interval},
 			is_passive_only => ( $e->{active} // 'yes' ) eq 'no',
