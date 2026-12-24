@@ -382,6 +382,12 @@ else
 fi
 
 #
+# Patches of third party files
+#
+
+apply_patches.sh
+
+#
 # Runit
 #
 

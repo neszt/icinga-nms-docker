@@ -1,0 +1,148 @@
+check_uptime.pl: fix false OK results and snmpEngineTime OID
+
+Based on version 0.521 (Oct 4, 2012), as shipped in the Debian package
+monitoring-plugins-contrib.
+
+- snmpEngineTime OID was missing the trailing .0, so "-T net" never worked
+- missing OID with SNMP v2c/v3 (noSuchObject, noSuchInstance,
+  endOfMibView) was reported as OK; it is now an error, and with
+  "-T auto" the next uptime OID is tried, same as with v1 noSuchName
+- SNMP uptime below 1 minute ("45.23 seconds") was reported as OK
+- return UNKNOWN instead of OK if uptime can not be parsed
+- return UNKNOWN instead of exit code 0 for an invalid -T type
+- fix endless loop in autodetection if no uptime OID exists
+- strip the newline from local uptime output
+- help text: unis-sys -> unix-sys, -s -> -c
+
+diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_uptime
+--- a/usr/lib/nagios/plugins/check_uptime
++++ b/usr/lib/nagios/plugins/check_uptime
+@@ -145,6 +145,13 @@
+ #		        output to go to instead of console and for '--debug'
+ #			option as an alias to '--verbose'.
+ # 0.521 - Oct 4, 2012 : Small bug in one of regex, see issue #11 on github
++# 0.521-local1 - Dec 24, 2026 : Local fixes, not an upstream release:
++#			- snmpEngineTime OID was missing the trailing .0
++#			- missing OID with SNMP v2c/v3 was reported as OK
++#			- SNMP uptime below 1 minute was reported as OK
++#			- UNKNOWN instead of OK if uptime can not be parsed
++#			- UNKNOWN instead of OK exit code for invalid -T type
++#			- endless loop in autodetection if no uptime OID exists
+ #
+ # TODO:
+ #   0) Add '--extra-opts' to allow to read options from a file as specified
+@@ -180,13 +187,13 @@
+ }
+ 
+ # Version
+-my $Version='0.52';
++my $Version='0.521-local1';
+ 
+ # SNMP OID
+ my $oid_sysSystem = '1.3.6.1.2.1.1.1.0';	     # windows and some unix
+ my $oid_hostUptime = '1.3.6.1.2.1.25.1.1.0';         # hostUptime, usually unix systems
+ my $oid_sysUptime = '1.3.6.1.2.1.1.3.0';             # sysUpTime, windows
+-my $oid_engineTime = '1.3.6.1.6.3.10.2.1.3';         # SNMP-FRAMEWORK-MIB
++my $oid_engineTime = '1.3.6.1.6.3.10.2.1.3.0';        # SNMP-FRAMEWORK-MIB
+ 
+ my @oid_uptime_types = ( ['', '', ''],		      	      # type 0 is reserved
+ 	   [ 'local', '', ''],                                # type 1 is local
+@@ -232,7 +239,7 @@
+ sub p_version { print "check_uptime version : $Version\n"; }
+ 
+ sub print_usage {
+-    print "Usage: $0 [-v [debugfilename]] [-T local|unix-host|unix-sys|win|net] [-H <host> (-C <snmp_community>) [-2] | (-l login -x passwd [-X pass -L <authp>,<privp>) [-p <port>]] [-w <warn minutes> -s <crit minutes>] [-f] [-P <previous perf data from nagios \$SERVICEPERFDATA\$>] [-t <timeout>] | [-V] [--label <string>]\n";
++    print "Usage: $0 [-v [debugfilename]] [-T local|unix-host|unix-sys|win|net] [-H <host> (-C <snmp_community>) [-2] | (-l login -x passwd [-X pass -L <authp>,<privp>) [-p <port>]] [-w <warn minutes> -c <crit minutes>] [-f] [-P <previous perf data from nagios \$SERVICEPERFDATA\$>] [-t <timeout>] | [-V] [--label <string>]\n";
+ }
+ 
+ sub isnnum { # Return true if arg is not a number
+@@ -259,7 +266,7 @@
+    prints version number
+ 
+ Standard Options:
+- -T, --type=auto|local|unix-host|unis-sys|windows|netswitch
++ -T, --type=auto|local|unix-host|unix-sys|windows|netswitch
+    Type of system:
+      local           : localhost (executes 'uptime' command), default if no -C or -l
+      unix-host       : SNMP check from hostUptime ($oid_hostUptime) OID
+@@ -383,7 +390,7 @@
+     $o_type = "win" if defined($o_type) && $o_type eq 'windows';
+     $o_type = "net" if defined($o_type) && $o_type eq 'netswitch';
+     if (defined($o_type) && $o_type ne 'auto' && type_from_name($o_type)==-1) {
+-	print "Invalid system type specified\n"; print_usage(); exit $ERRORS{"UNNKNOWN"};
++	print "Invalid system type specified\n"; print_usage(); exit $ERRORS{"UNKNOWN"};
+     }
+ 
+     if (!defined($o_community) && (!defined($o_login) || !defined($o_passwd)) ) {
+@@ -527,6 +534,8 @@
+ if ($check_type==1) {  # local
+   # Process unix uptime command output
+   $uptime_output=`uptime`;
++  $uptime_output="" if !defined($uptime_output);
++  chomp($uptime_output);
+   verb("Local Uptime Result is: $uptime_output");
+   if ($uptime_output =~ /(\d+)\s+days?,\s+(\d+)\:(\d+)/) {
+      ($days, $hrs, $mins) = ($1, $2, $3);
+@@ -590,20 +599,29 @@
+   }
+ 
+   do {
++      my $snmp_error="";
+       $result = $session->get_request(-varbindlist=>[$oid,$oid_sysSystem]);
+       if (!defined($result)) {
++          $snmp_error = $session->error;
++      }
++      # SNMP v2c and v3 report a missing OID as a special value in a successful response, not as an error
++      elsif (!defined($result->{$oid}) || $result->{$oid} =~ /^(noSuchObject|noSuchInstance|endOfMibView)$/) {
++          $snmp_error = "Received ".(defined($result->{$oid}) ? $result->{$oid} : "noSuchObject");
++          $result = undef;
++      }
++      if (!defined($result)) {
+           if ($check_type!=0) {
+-              printf("ERROR: Can not retrieve uptime OID table $oid: %s.\n", $session->error);
++              printf("ERROR: Can not retrieve uptime OID table $oid: %s.\n", $snmp_error);
+               $session->close;
+               exit $ERRORS{"UNKNOWN"};
+           }
+           else {
+-              if ($session->error =~ /noSuchName/) {
++              if ($snmp_error =~ /noSuchName|noSuchObject|noSuchInstance|endOfMibView/) {
+ 		  if ($guessed_check_type==4) {
+                       verb("Received noSuchName error for sysUpTime OID $oid. Giving up.");
+                       $guessed_check_type=0;
+ 		  }
+-	          if ($guessed_check_type==3) {
++	          elsif ($guessed_check_type==3) {
+             	      verb("Received noSuchName error for hostUpTime OID $oid, will now try sysUpTime");
+ 		      $guessed_check_type=4;
+ 	          }
+@@ -616,7 +634,7 @@
+ 		  }
+ 	      }
+ 	      else {
+-		  printf("ERROR: Can not retrieve uptime OID table $oid: %s.\n", $session->error);
++		  printf("ERROR: Can not retrieve uptime OID table $oid: %s.\n", $snmp_error);
+          	  $session->close;
+          	  exit $ERRORS{"UNKNOWN"};
+ 	      }
+@@ -649,6 +667,9 @@
+   elsif ($uptime_output =~ /(\d+)\s+min/) {
+     ($days, $hrs, $mins) = (0, 0, $1);
+   }
++  elsif ($uptime_output =~ /^\d+(\.\d+)?\s+sec/) { # up for less than a minute
++    ($days, $hrs, $mins) = (0, 0, 0);
++  }
+   if (defined($days) && defined($hrs) && defined($mins)) {
+     $uptime_minutes = $days*24*60+$hrs*60+$mins;
+   }
+@@ -689,8 +710,9 @@
+ 
+ if (!defined($uptime_info)) {
+   $uptime_info = "Can not determine uptime";
+-  $status = 3;
+ }
++# never report OK if uptime could not be converted to a number
++$status = 3 if !defined($uptime_minutes);
+ 
+ if (defined($o_perf)) {
+   $perf_out = "type=$check_type";

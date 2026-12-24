@@ -206,6 +206,15 @@ htpasswd -D htpasswd.users [username]
 
 ### Example using custom config
 
+## Patches of third party files
+
+Local fixes of files that are not maintained in this repository (for example plugins installed from Debian packages) are stored as patches in `content/usr/local/patches/*.patch`. `run.sh` applies them at every container start, before the services are started. To add a new one, only the patch file is needed:
+
+* The target is taken from the paths in the patch, which are relative to the root directory: `--- a/usr/lib/nagios/plugins/check_uptime`, `+++ b/usr/lib/nagios/plugins/check_uptime`.
+* Use one patch per target file, otherwise an already applied patch may not be recognized after a container restart.
+* If a patch does not match the installed version of the file, nothing is changed by it, an error is logged and the container starts with the original file.
+* The start and the result of every patch and a summary are written to the container log with the `[init]` prefix.
+
 ## Third party software
 * [Ace syntax highlight](https://github.com/ajaxorg/ace)
 
