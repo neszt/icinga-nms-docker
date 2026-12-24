@@ -91,6 +91,17 @@ sub main {#{{{
 			menu_postfix => 'SSH',
 			arg1 => 'port',
 		},
+		'check_ssh_only_key' => {
+			probe => 'SSH',
+			probe_postfix => 'ssh',
+			menu_postfix => 'SSH',
+		},
+		'check_ssh_only_key_port' => {
+			probe => 'SSH',
+			probe_postfix => 'ssh',
+			menu_postfix => 'SSH',
+			arg1 => 'port',
+		},
 		'check_http' => {
 			probe => 'EchoPingHttp',
 			probe_postfix => 'http',
@@ -140,6 +151,7 @@ sub main {#{{{
 		print "host = $ip\n";
 		print "rawlog = %Y-%m-%d\n" if $ENV{SMOKEPING_RAWLOG};
 		print "\n";
+		my $targets = {};
 		foreach my $service ( keys %{$e->{services}} ) {
 			my @args = split('!', $service);
 			my $command = shift @args;
@@ -152,6 +164,8 @@ sub main {#{{{
 					$probe_postfix .= $args[0];
 					$menu_postfix .= " ($args[0])";
 				}
+				# more commands can use the same target, for example check_ssh and check_ssh_only_key
+				next if $targets->{$probe_postfix}++;
 				print "+++ $host_az-$probe_postfix\n";
 				print "probe = $probe_service\n";
 				print "menu = $host $menu_postfix\n";

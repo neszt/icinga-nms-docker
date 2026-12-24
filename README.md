@@ -52,6 +52,18 @@ The images are built for 64-bit systems only: `linux/amd64` and `linux/arm64`.
 * just edit nag.xml (on server side or at NMS\_URL)
 * hosts with an IP address in nag.xml are also added to the container's /etc/hosts
 
+### SSH check with key-only login
+
+`check_ssh_only_key` runs `check_ssh`, and is also `CRITICAL` if the server offers password login (`password` or `keyboard-interactive`). Use it instead of `check_ssh`, or `check_ssh_only_key_port!2222` instead of `check_ssh_port!2222`:
+
+```xml
+<service name="ssh" command="check_ssh_only_key" desc="ssh service" warnings="yes" unknown="no"/>
+```
+
+No password or key is sent, the server is only asked for the accepted login methods of the `root` user. The state is `UNKNOWN` if they cannot be read. The user can be changed with the `-u` option of `check_ssh_only_key.pl` in a custom command.
+
+MikroTik RouterOS older than 7.23 offers password login even if it is disabled, so use `check_ssh` for these devices.
+
 ### Prometheus and Grafana
 
 Add a service named `prometheus`, `node_exporter`, or `exporter` to a host or host template. The first numeric argument in its command is used as the exporter port; without one, port `9100` is used.
