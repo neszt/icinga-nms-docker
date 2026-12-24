@@ -97,7 +97,11 @@ sub main {#{{{
 			print "[$base;$host]\n";
 			print "\taddress $ip\n\n";
 		}
-		if ( $element->{type} eq 'Sonoff-POW-R2' ) {
+		if (
+			$element->{type} eq 'Sonoff-POW-R2' ||
+			$element->{type} eq 'NOUS-A1T' ||
+			$element->{type} eq 'NOUS-A6T'
+		) {
 			my $host = $element->{host};
 			my $ip = $element->{ip} || $host;
 			$host =~ /\.(.+?\..+?)$/;
