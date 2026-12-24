@@ -1,4 +1,4 @@
-check_uptime.pl: fix false OK results and snmpEngineTime OID
+check_uptime.pl: fix false results and snmpEngineTime OID
 
 Based on version 0.521 (Oct 4, 2012), as shipped in the Debian package
 monitoring-plugins-contrib.
@@ -13,11 +13,14 @@ monitoring-plugins-contrib.
 - fix endless loop in autodetection if no uptime OID exists
 - strip the newline from local uptime output
 - help text: unis-sys -> unix-sys, -s -> -c
+- with "-T auto" the rollover of the 32-bit uptime counter (every 497 days)
+  does not cause an alert: if snmpEngineTime is greater than the uptime,
+  then the system was not restarted
 
 diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_uptime
 --- a/usr/lib/nagios/plugins/check_uptime
 +++ b/usr/lib/nagios/plugins/check_uptime
-@@ -145,6 +145,13 @@
+@@ -145,6 +145,15 @@
  #		        output to go to instead of console and for '--debug'
  #			option as an alias to '--verbose'.
  # 0.521 - Oct 4, 2012 : Small bug in one of regex, see issue #11 on github
@@ -28,15 +31,17 @@ diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_
 +#			- UNKNOWN instead of OK if uptime can not be parsed
 +#			- UNKNOWN instead of OK exit code for invalid -T type
 +#			- endless loop in autodetection if no uptime OID exists
++# 0.521-local2 - Dec 24, 2026 : With "-T auto" no alert is sent if the 32-bit uptime
++#			counter has rolled over, see check_overflow()
  #
  # TODO:
  #   0) Add '--extra-opts' to allow to read options from a file as specified
-@@ -180,13 +187,13 @@
+@@ -180,13 +189,13 @@
  }
  
  # Version
 -my $Version='0.52';
-+my $Version='0.521-local1';
++my $Version='0.521-local2';
  
  # SNMP OID
  my $oid_sysSystem = '1.3.6.1.2.1.1.1.0';	     # windows and some unix
@@ -47,7 +52,7 @@ diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_
  
  my @oid_uptime_types = ( ['', '', ''],		      	      # type 0 is reserved
  	   [ 'local', '', ''],                                # type 1 is local
-@@ -232,7 +239,7 @@
+@@ -232,7 +241,7 @@
  sub p_version { print "check_uptime version : $Version\n"; }
  
  sub print_usage {
@@ -56,7 +61,7 @@ diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_
  }
  
  sub isnnum { # Return true if arg is not a number
-@@ -259,7 +266,7 @@
+@@ -259,7 +268,7 @@
     prints version number
  
  Standard Options:
@@ -65,7 +70,18 @@ diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_
     Type of system:
       local           : localhost (executes 'uptime' command), default if no -C or -l
       unix-host       : SNMP check from hostUptime ($oid_hostUptime) OID
-@@ -383,7 +390,7 @@
+@@ -267,6 +276,10 @@
+      win | windows   : SNMP check from sysUptime ($oid_sysUptime) OID
+      net | netswitch : SNMP check from snmpEngineTime ($oid_engineTime) OID
+      auto            : Autodetect what system by checking sysSystem OID first, default
++                       Before an alert snmpEngineTime is checked too: if the SNMP
++                       daemon is running for longer than the reported uptime, then
++                       the 32-bit uptime counter has rolled over (every 497 days)
++                       and the result is OK
+  -w, --warning[=minutes]
+    Report nagios WARNING alert if system has been up for less then specified
+    number of minutes. If no minutes are specified but previous preformance
+@@ -383,7 +396,7 @@
      $o_type = "win" if defined($o_type) && $o_type eq 'windows';
      $o_type = "net" if defined($o_type) && $o_type eq 'netswitch';
      if (defined($o_type) && $o_type ne 'auto' && type_from_name($o_type)==-1) {
@@ -74,7 +90,40 @@ diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_
      }
  
      if (!defined($o_community) && (!defined($o_login) || !defined($o_passwd)) ) {
-@@ -527,6 +534,8 @@
+@@ -502,6 +515,24 @@
+   return $session;
+ }
+ 
++# hostUptime and sysUptime are 32-bit counters in 1/100 of a second, they roll over after 497 days.
++# The SNMP daemon can not be running for longer than the system, so if snmpEngineTime (in seconds) is
++# greater than the uptime, then the counter has rolled over and the system was not restarted.
++# Returns the minutes since the start of the SNMP daemon in this case, otherwise undef.
++sub check_overflow {
++  my ($session,$uptime)=@_;
++  my $margin=5; # minutes, the uptime is rounded down and the two values are not read at the same time
++
++  # the host has just answered, do not delay the alert if this OID is not answered
++  $session->timeout(2);
++  $session->retries(1);
++  my $result=$session->get_request(-varbindlist=>[$oid_engineTime]);
++  my $engine_time=defined($result) ? $result->{$oid_engineTime} : undef;
++  verb("Uptime is low, snmpEngineTime is: ".(defined($engine_time) ? $engine_time : $session->error));
++  return undef if !defined($engine_time) || $engine_time !~ /^\d+$/;
++  return $engine_time/60 > $uptime+$margin ? int($engine_time/60) : undef;
++}
++
+ $SIG{'ALRM'} = sub {
+  print "Alarm timeout\n";
+  exit $ERRORS{"UNKNOWN"};
+@@ -515,6 +546,7 @@
+ my $status=0;
+ my $uptime_output;
+ my ($days, $hrs, $mins);
++my $session=undef;
+ 
+ check_options();
+ 
+@@ -527,6 +559,8 @@
  if ($check_type==1) {  # local
    # Process unix uptime command output
    $uptime_output=`uptime`;
@@ -83,7 +132,16 @@ diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_
    verb("Local Uptime Result is: $uptime_output");
    if ($uptime_output =~ /(\d+)\s+days?,\s+(\d+)\:(\d+)/) {
       ($days, $hrs, $mins) = ($1, $2, $3);
-@@ -590,20 +599,29 @@
+@@ -559,7 +593,7 @@
+ }
+ else {
+   # SNMP connection
+-  my $session=create_snmp_session();
++  $session=create_snmp_session();
+   my $result=undef;
+   my $oid="";
+   my $guessed_check_type=0;
+@@ -590,20 +624,29 @@
    }
  
    do {
@@ -116,7 +174,7 @@ diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_
              	      verb("Received noSuchName error for hostUpTime OID $oid, will now try sysUpTime");
  		      $guessed_check_type=4;
  	          }
-@@ -616,7 +634,7 @@
+@@ -616,7 +659,7 @@
  		  }
  	      }
  	      else {
@@ -125,7 +183,15 @@ diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_
           	  $session->close;
           	  exit $ERRORS{"UNKNOWN"};
  	      }
-@@ -649,6 +667,9 @@
+@@ -630,7 +673,6 @@
+   }
+   while (!defined($result) && $guessed_check_type!=0);
+ 
+-  $session->close;
+   if ($check_type==0 && $guessed_check_type==0) {
+         printf("ERROR: Can not autodetermine proper uptime OID table. Giving up.\n");
+         exit $ERRORS{"UNKNOWN"};
+@@ -649,6 +691,9 @@
    elsif ($uptime_output =~ /(\d+)\s+min/) {
      ($days, $hrs, $mins) = (0, 0, $1);
    }
@@ -135,7 +201,7 @@ diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_
    if (defined($days) && defined($hrs) && defined($mins)) {
      $uptime_minutes = $days*24*60+$hrs*60+$mins;
    }
-@@ -689,8 +710,9 @@
+@@ -689,8 +734,9 @@
  
  if (!defined($uptime_info)) {
    $uptime_info = "Can not determine uptime";
@@ -146,3 +212,19 @@ diff --git a/usr/lib/nagios/plugins/check_uptime b/usr/lib/nagios/plugins/check_
  
  if (defined($o_perf)) {
    $perf_out = "type=$check_type";
+@@ -709,6 +755,15 @@
+ }
+ alarm(0);
+ 
++if ($o_type eq 'auto' && ($status==1 || $status==2) && $oid_uptime_types[$check_type][2] ne $oid_engineTime) {
++  my $engine_minutes=check_overflow($session,$uptime_minutes);
++  if (defined($engine_minutes)) {
++    $status = 0;
++    $uptime_info .= " (32-bit counter overflow, SNMP daemon is up ".int($engine_minutes/1440)." days ".int($engine_minutes%1440/60)." hours ".($engine_minutes%60)." minutes)";
++  }
++}
++$session->close if defined($session);
++
+ my $exit_status="UNKNOWN";
+ $exit_status="OK" if $status==0;
+ $exit_status="WARNING" if $status==1;
