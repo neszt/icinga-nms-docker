@@ -32,6 +32,8 @@
 </xsl:template>
 
 <xsl:template match="service/@active[. = 'yes']"/>
+<xsl:template match="service/@warnings[. = 'yes']"/>
+<xsl:template match="service/@unknown[. = 'yes']"/>
 
 <xsl:template match="host" mode="find_group">
         <xsl:choose>

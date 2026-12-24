@@ -84,8 +84,8 @@
         name CDATA #REQUIRED
         command CDATA "nop"
         desc CDATA #IMPLIED
-        warnings (no|yes) "no"
-        unknown (no|yes) "no"
+        warnings (no|yes) "yes"
+        unknown (no|yes) "yes"
         active (no|yes) "yes"
         check_interval CDATA #IMPLIED
         check_period CDATA #IMPLIED
